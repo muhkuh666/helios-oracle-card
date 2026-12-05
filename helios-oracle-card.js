@@ -4,7 +4,7 @@
  * mit bestem Zeitfenster, Batterie-Ladeverlauf und Prognosegüte.
  * https://github.com/muhkuh666/helios-oracle-card
  */
-const CARD_VERSION = "0.1.0";
+const CARD_VERSION = "0.2.0";
 const DOMAIN = "helios_oracle";
 
 const HOUR_MS = 3600 * 1000;
@@ -16,8 +16,10 @@ const DEFAULTS = {
   forecast_entity: "",
   actual_entity: "",
   soc_entity: "",
+  window_script: "",
   // Kopf & Darstellung
   title: "",
+  layout: "full", // full | compact
   default_day: "today", // today | tomorrow | day_after
   language: "auto", // auto | de | en
   theme: "auto", // auto | dark | light
@@ -26,10 +28,14 @@ const DEFAULTS = {
   show_stats: true,
   show_tiles: true,
   show_accuracy: true,
+  show_week_tab: true,
+  show_sky_tab: true,
   // Diagramm
   chart_height: 220,
   auto_range: true,
   show_actual: true,
+  show_band: true,
+  show_load: true,
   show_planes: false,
   show_window: true,
   show_soc: true,
@@ -39,12 +45,14 @@ const DEFAULTS = {
   color_actual: "#4FC3F7",
   color_window: "#2FD38A",
   color_soc: "#B388FF",
+  color_load: "#9AA4B2",
   // Erweitert
   refresh_minutes: 5,
 };
-const COLOR_KEYS = ["color_forecast", "color_actual", "color_window", "color_soc"];
+const COLOR_KEYS = ["color_forecast", "color_actual", "color_window", "color_soc", "color_load"];
 const PLANE_COLORS = ["#F5A524", "#FF7A59", "#2EC4B6", "#E9D758", "#5C9EFF", "#C77DFF"];
 const DAYS = ["today", "tomorrow", "day_after"];
+const VIEWS = [...DAYS, "week", "sky"];
 
 // Fallback, falls die Registry keinen translation_key liefert: Endungen der Entity-IDs (EN + DE)
 const KEY_SUFFIXES = [
@@ -66,12 +74,31 @@ const KEY_SUFFIXES = [
   ["battery_full_time", ["battery_full_at", "batterie_voll_um"]],
   ["forecast_error_yesterday", ["forecast_error_yesterday", "prognoseabweichung_gestern"]],
   ["learned_factor", ["learned_correction_now", "gelernte_korrektur_jetzt"]],
+  ["energy_today_low", ["energy_today_pessimistic", "energie_heute_pessimistisch"]],
+  ["energy_today_high", ["energy_today_optimistic", "energie_heute_optimistisch"]],
+  ["energy_tomorrow_low", ["energy_tomorrow_pessimistic", "energie_morgen_pessimistisch"]],
+  ["energy_tomorrow_high", ["energy_tomorrow_optimistic", "energie_morgen_optimistisch"]],
+  ["sky_map", ["sky_map", "himmelskarte"]],
 ];
 
 const T = {
   de: {
     title: "PV-Prognose",
-    days: { today: "Heute", tomorrow: "Morgen", day_after: "Übermorgen" },
+    days: { today: "Heute", tomorrow: "Morgen", day_after: "Übermorgen", week: "Woche", sky: "Himmel" },
+    band: "Bandbreite",
+    range: "Spanne",
+    load: "Verbrauch",
+    sky_none: "Noch keine Himmelskarten – trag in den Flächen von Helios Oracle einen Ist-Leistungssensor ein.",
+    sky_hint: "Rot = weniger als erwartet (Verschattung), blau = mehr. Je kräftiger, desto sicherer.",
+    week_title: "Prognose und Ist",
+    week_err: "Ø Abweichung",
+    week_none: "Für den Ist-Wert bitte im Editor die PV-Leistung eintragen.",
+    loading: "Lade …",
+    start_q: "Gerät im besten Zeitfenster starten?",
+    start: "Starten",
+    cancel: "Abbrechen",
+    started: "Gestartet",
+    failed: "Fehlgeschlagen",
     forecast: "Prognose",
     actual: "Ist",
     so_far: "bisher",
@@ -83,6 +110,7 @@ const T = {
     surplus_left: "Überschuss heute",
     battery: "Batterie",
     full_at: "voll um",
+    full_short: "voll",
     full_already: "ist voll",
     full_not: "wird nicht voll",
     full_tomorrow: "morgen",
@@ -96,7 +124,21 @@ const T = {
   },
   en: {
     title: "PV forecast",
-    days: { today: "Today", tomorrow: "Tomorrow", day_after: "Day after" },
+    days: { today: "Today", tomorrow: "Tomorrow", day_after: "Day after", week: "Week", sky: "Sky" },
+    band: "Range",
+    range: "Range",
+    load: "Consumption",
+    sky_none: "No sky maps yet – add an actual power sensor to the planes in Helios Oracle.",
+    sky_hint: "Red = less than expected (shading), blue = more. The stronger, the more certain.",
+    week_title: "Forecast and actual",
+    week_err: "Avg. error",
+    week_none: "To show actual values, pick the PV power in the editor.",
+    loading: "Loading …",
+    start_q: "Start the appliance in the best time window?",
+    start: "Start",
+    cancel: "Cancel",
+    started: "Started",
+    failed: "Failed",
     forecast: "Forecast",
     actual: "Actual",
     so_far: "so far",
@@ -108,6 +150,7 @@ const T = {
     surplus_left: "Surplus today",
     battery: "Battery",
     full_at: "full at",
+    full_short: "full",
     full_already: "is full",
     full_not: "won't be full",
     full_tomorrow: "tomorrow",
@@ -175,7 +218,7 @@ function niceStep(v) {
   if (!(v > 0)) return 0.25;
   const raw = v / 4;
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const f = [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw);
+  const f = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((m) => m * mag >= raw - 1e-9);
   return f * mag;
 }
 
@@ -197,7 +240,8 @@ class HeliosOracleCard extends HTMLElement {
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...DEFAULTS, ...config };
     for (const k of COLOR_KEYS) if (Array.isArray(this._config[k])) this._config[k] = rgbToHex(this._config[k]);
-    if (!this._dayTouched || !DAYS.includes(this._day)) this._day = DAYS.includes(this._config.default_day) ? this._config.default_day : "today";
+    if (!this._dayTouched || !VIEWS.includes(this._day)) this._day = VIEWS.includes(this._config.default_day) ? this._config.default_day : "today";
+    this._week = null;
     this._sig = "";
     this._history = {};
     this._historyAt = 0;
@@ -309,7 +353,10 @@ class HeliosOracleCard extends HTMLElement {
   _series(entityId) {
     const f = this._state(entityId)?.attributes?.forecast;
     if (!Array.isArray(f)) return [];
-    return f.map((p) => ({ t: new Date(p.t).getTime(), w: Number(p.w) || 0 })).filter((p) => Number.isFinite(p.t)).sort((a, b) => a.t - b.t);
+    return f
+      .map((p) => ({ t: new Date(p.t).getTime(), w: Number(p.w) || 0, lo: p.lo === undefined ? null : Number(p.lo), hi: p.hi === undefined ? null : Number(p.hi) }))
+      .filter((p) => Number.isFinite(p.t))
+      .sort((a, b) => a.t - b.t);
   }
 
   async _loadHistory(force) {
@@ -441,6 +488,17 @@ class HeliosOracleCard extends HTMLElement {
       this.shadowRoot.innerHTML = `${this._style()}<ha-card><div class="wrap" style="${this._themeVars()}"><div class="empty">${esc(L.no_data)}</div></div></ha-card>`;
       return;
     }
+    if (c.layout === "compact") {
+      this._renderCompact(d, total);
+      return;
+    }
+    if (this._day === "week" || this._day === "sky") {
+      const body = this._day === "week" ? this._weekView(d, total) : this._skyView(d);
+      this.shadowRoot.innerHTML = `${this._style()}<ha-card><div class="wrap" style="${this._themeVars()}">${c.show_header ? this._header(title, d) : ""}${body}<div class="tip" hidden></div></div></ha-card>`;
+      this._bindCommon();
+      if (this._day === "week") this._loadWeek(d);
+      return;
+    }
 
     const step = total.length > 1 ? total[1].t - total[0].t : 15 * 60 * 1000;
     const dayPts = total.filter((p) => p.t >= dayStart && p.t < dayEnd);
@@ -481,20 +539,14 @@ class HeliosOracleCard extends HTMLElement {
     parts.push(this._style());
     parts.push(`<ha-card><div class="wrap" style="${this._themeVars()}">`);
 
-    if (c.show_header) {
-      parts.push(`<div class="head"><div class="brand"><span class="logo">${LOGO}</span><span class="title">${esc(title)}</span></div>`);
-      if (c.show_day_tabs) {
-        parts.push(`<div class="tabs" role="tablist">`);
-        DAYS.forEach((key, i) => {
-          parts.push(`<button role="tab" class="tab${i === dayIdx ? " on" : ""}" data-day="${key}" aria-selected="${i === dayIdx}">${esc(L.days[key])}</button>`);
-        });
-        parts.push(`</div>`);
-      }
-      parts.push(`</div>`);
-    }
+    if (c.show_header) parts.push(this._header(title, d));
 
     if (c.show_stats) {
-      parts.push(`<div class="stats"><div class="big"><span class="val">${this._fmt(dayEnergy)}</span><span class="unit">${L.kwh}</span><span class="lbl">${esc(L.forecast)} · ${esc(L.days[this._day])}</span></div>`);
+      const energyKey = ["energy_today", "energy_tomorrow", "energy_day_after_tomorrow"][dayIdx];
+      const lo = dayPts.some((p) => p.lo !== null) ? sumWh(dayPts.map((p) => ({ t: p.t, w: p.lo ?? p.w }))) / 1000 : null;
+      const hi = lo !== null ? sumWh(dayPts.map((p) => ({ t: p.t, w: p.hi ?? p.w }))) / 1000 : null;
+      const range = c.show_band && lo !== null ? `<span class="range">${esc(L.range)} ${this._fmt(lo)}–${this._fmt(hi)} ${L.kwh}</span>` : "";
+      parts.push(`<div class="stats"><button class="big link" data-entity="${esc(d.siteMap[energyKey] || "")}"><span class="val">${this._fmt(dayEnergy)}</span><span class="unit">${L.kwh}</span><span class="lbl">${esc(L.forecast)} · ${esc(L.days[this._day])}${range ? " · " + range : ""}</span></button>`);
       if (isToday) {
         const bits = [];
         if (actual.length) bits.push(`<span><b style="color:${c.color_actual}">${this._fmt(actualKwh)}</b> ${L.kwh} ${esc(L.so_far)}</span>`);
@@ -520,11 +572,11 @@ class HeliosOracleCard extends HTMLElement {
     parts.push(`<div class="tip" hidden></div></div></ha-card>`);
 
     this.shadowRoot.innerHTML = parts.join("");
-    this.shadowRoot.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => this._setDay(b.dataset.day)));
-    this._bindTooltip({ total, step, from, to, actual });
+    this._bindCommon();
+    this._bindTooltip({ total, step, from, to, actual, load: this._loadAt });
   }
 
-  _chart({ total, step, from, to, actual, d, dayIdx }) {
+  _chart({ total, step, from, to, actual, d, dayIdx, dayStart }) {
     const c = this._config;
     const L = this._l();
     const W = Math.max(260, (this._width || this.clientWidth || 480) - 24);
@@ -540,10 +592,18 @@ class HeliosOracleCard extends HTMLElement {
     const pts = total.filter(inRange);
     const planeSeries = c.show_planes ? d.planes.map((p) => ({ name: p.name, pts: this._series(p.map.power_now).filter(inRange) })).filter((p) => p.pts.length) : [];
     const stackMax = planeSeries.length ? Math.max(...pts.map((p, i) => planeSeries.reduce((a, s) => a + (s.pts[i]?.w || 0), 0))) : 0;
-    const maxW = Math.max(...pts.map((p) => p.w), ...actual.map((p) => p.w), stackMax, 0);
+    const bandPts = c.show_band ? pts.filter((p) => p.lo !== null && p.hi !== null) : [];
+    const profile = c.show_load ? this._state(d.siteMap.surplus_today_remaining)?.attributes?.load_profile : null;
+    const slot = 15 * 60 * 1000;
+    const loadPts = Array.isArray(profile) && profile.length === 96
+      ? profile.map((w, i) => ({ t: dayStart + (i + 0.5) * slot, w: Number(w) || 0 })).filter((q) => q.t >= from && q.t <= to)
+      : [];
+    this._loadAt = loadPts.length ? (t) => loadPts.reduce((b, q) => (Math.abs(q.t - t) < Math.abs(b.t - t) ? q : b), loadPts[0]).w : null;
+    const maxW = Math.max(...pts.map((p) => p.w), ...bandPts.map((p) => p.hi), ...actual.map((p) => p.w), ...loadPts.map((q) => q.w), stackMax, 0);
     const yStep = niceStep((maxW * 1.05) / 1000);
     const yMax = yStep * 4;
-    const yDigits = yStep >= 1 ? 0 : yStep >= 0.1 && Math.abs(yStep * 10 - Math.round(yStep * 10)) < 1e-9 ? 1 : 2;
+    const decimals = (v) => (Math.abs(v - Math.round(v)) < 1e-9 ? 0 : Math.abs(v * 10 - Math.round(v * 10)) < 1e-9 ? 1 : 2);
+    const yDigits = Math.max(decimals(yStep), decimals(yStep * 2), decimals(yStep * 3));
     const x = (t) => padL + ((t - from) / (to - from)) * iw;
     const y = (w) => padT + ih - Math.min(w / 1000 / yMax, 1.02) * ih;
     const ySoc = (v) => padT + ih - (Math.min(Math.max(v, 0), 100) / 100) * ih;
@@ -576,14 +636,19 @@ class HeliosOracleCard extends HTMLElement {
       if (Number.isFinite(s) && Number.isFinite(e) && e > from && s < to) {
         const x1 = x(Math.max(s, from));
         const x2 = x(Math.min(e, to));
-        out.push(`<rect x="${x1.toFixed(1)}" y="${padT}" width="${(x2 - x1).toFixed(1)}" height="${ih}" fill="${c.color_window}" fill-opacity=".10"/>`);
+        out.push(`<rect class="wband" data-action="window" x="${x1.toFixed(1)}" y="${padT}" width="${(x2 - x1).toFixed(1)}" height="${ih}" fill="${c.color_window}" fill-opacity=".10"/>`);
         out.push(`<line x1="${x1.toFixed(1)}" x2="${x2.toFixed(1)}" y1="${padT - 2}" y2="${padT - 2}" stroke="${c.color_window}" stroke-width="3" stroke-linecap="round"/>`);
         out.push(`<text x="${((x1 + x2) / 2).toFixed(1)}" y="${padT - 9}" class="lbl" text-anchor="middle" fill="${c.color_window}">${this._time(new Date(s))}–${this._time(new Date(e))}</text>`);
       }
     }
 
-    // forecast: stacked planes or single area
+    // forecast: range band, stacked planes or single area
     const mid = (p) => p.t + step / 2;
+    if (bandPts.length > 1) {
+      const up = bandPts.map((p) => [x(mid(p)), y(p.hi)]);
+      const dn = bandPts.map((p) => [x(mid(p)), y(p.lo)]).reverse();
+      out.push(`<path d="${smoothPath(up)} L${dn.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" L")} Z" fill="${c.color_forecast}" fill-opacity=".14" stroke="none"/>`);
+    }
     const edge = (series) => [[x(Math.max(series[0].t, from)), y(0)], ...series.map((p) => [x(mid(p)), y(p.w)]), [x(Math.min(series.at(-1).t + step, to)), y(0)]];
     if (planeSeries.length) {
       let base = pts.map(() => 0);
@@ -600,6 +665,11 @@ class HeliosOracleCard extends HTMLElement {
       const e = edge(pts);
       out.push(`<path d="${smoothPath(e.slice(1, -1))} L${e.at(-1)[0].toFixed(1)},${e.at(-1)[1].toFixed(1)} L${e[0][0].toFixed(1)},${e[0][1].toFixed(1)} Z" fill="${c.color_forecast}" fill-opacity=".22"/>`);
       out.push(`<path d="${smoothPath(e.slice(1, -1))}" fill="none" stroke="${c.color_forecast}" stroke-width="2.5"/>`);
+    }
+
+    // household load
+    if (loadPts.length > 1) {
+      out.push(`<path d="${smoothPath(loadPts.map((q) => [x(q.t), y(q.w)]))}" fill="none" stroke="${c.color_load}" stroke-width="1.8" stroke-dasharray="2 4" stroke-linecap="round"/>`);
     }
 
     // actual
@@ -649,6 +719,8 @@ class HeliosOracleCard extends HTMLElement {
 
     // legend
     const leg = [`<span><i style="background:${c.color_forecast}"></i>${esc(L.forecast)}</span>`];
+    if (bandPts.length > 1) leg.push(`<span><i style="background:${c.color_forecast};opacity:.3"></i>${esc(L.band)}</span>`);
+    if (loadPts.length > 1) leg.push(`<span><i style="background:${c.color_load}"></i>${esc(L.load)}</span>`);
     if (actual.length) leg.push(`<span><i style="background:${c.color_actual}"></i>${esc(L.actual)}</span>`);
     if (planeSeries.length) planeSeries.forEach((s, k) => leg.push(`<span><i style="background:${PLANE_COLORS[k % PLANE_COLORS.length]};opacity:.7"></i>${esc(s.name)}</span>`));
     if (socDrawn) leg.push(`<span><i style="background:${c.color_soc}"></i>${esc(L.soc)}</span>`);
@@ -669,7 +741,7 @@ class HeliosOracleCard extends HTMLElement {
         const body = valid(ws)
           ? `<b>${this._time(new Date(ws.state))}–${this._time(new Date(ws.attributes.end))}</b><small>${this._fmt(num(ws.attributes.surplus_kwh) ?? 0)} ${L.kwh} ${esc(L.surplus)}</small>`
           : `<b>–</b><small>${esc(L.window_none)}</small>`;
-        tiles.push(`<div class="tile"><span class="k" style="color:${c.color_window}">${esc(L.window)}</span>${body}</div>`);
+        tiles.push(`<button class="tile" data-action="window" data-entity="${esc(ws.entity_id)}"><span class="k" style="color:${c.color_window}">${esc(L.window)}</span>${body}</button>`);
       }
     }
     const bf = st("battery_full_time");
@@ -682,11 +754,11 @@ class HeliosOracleCard extends HTMLElement {
         const isTomorrow = startOfDay(t).getTime() > startOfDay(new Date()).getTime();
         main = t.getTime() <= Date.now() + 60000 ? esc(L.full_already) : `${esc(L.full_at)} ${this._time(t)}${isTomorrow ? ` (${esc(L.full_tomorrow)})` : ""}`;
       } else main = esc(L.full_not);
-      tiles.push(`<div class="tile"><span class="k" style="color:${c.color_soc}">${esc(L.battery)}</span><b>${main}</b><small>${soc !== null ? `${this._fmt(soc, 0)} % ${esc(L.soc_now)}` : ""}</small></div>`);
+      tiles.push(`<button class="tile" data-entity="${esc(bf.entity_id)}"><span class="k" style="color:${c.color_soc}">${esc(L.battery)}</span><b>${main}</b><small>${soc !== null ? `${this._fmt(soc, 0)} % ${esc(L.soc_now)}` : ""}</small></button>`);
     }
     if (dayIdx === 0) {
       const sp = num(st("surplus_today_remaining")?.state);
-      if (sp !== null) tiles.push(`<div class="tile"><span class="k">${esc(L.surplus_left)}</span><b>${this._fmt(sp)} ${L.kwh}</b><small>${esc(L.remaining)}</small></div>`);
+      if (sp !== null) tiles.push(`<button class="tile" data-entity="${esc(d.siteMap.surplus_today_remaining)}"><span class="k">${esc(L.surplus_left)}</span><b>${this._fmt(sp)} ${L.kwh}</b><small>${esc(L.remaining)}</small></button>`);
     }
     return tiles.length ? `<div class="tiles">${tiles.join("")}</div>` : "";
   }
@@ -705,7 +777,7 @@ class HeliosOracleCard extends HTMLElement {
     return `<div class="accuracy"><span class="k">${esc(L.accuracy)}</span>${items.map(chip).join("")}</div>`;
   }
 
-  _bindTooltip({ total, step, actual }) {
+  _bindTooltip({ total, step, actual, load }) {
     const svg = this.shadowRoot.querySelector(".chart svg");
     const tip = this.shadowRoot.querySelector(".tip");
     const line = this.shadowRoot.querySelector(".hover");
@@ -721,7 +793,9 @@ class HeliosOracleCard extends HTMLElement {
       const f = total.find((p) => p.t <= t && p.t + step > t);
       const a = actual.length ? actual.reduce((best, p) => (Math.abs(p.t - t) < Math.abs(best.t - t) ? p : best), actual[0]) : null;
       const rows = [`<b>${this._time(new Date(t))}</b>`, `<span style="color:${c.color_forecast}">${esc(L.forecast)} ${this._fmt((f?.w || 0) / 1000, 2)} ${L.kw}</span>`];
+      if (f && f.lo !== null && f.hi !== null && c.show_band) rows.push(`<span class="muted">${esc(L.range)} ${this._fmt(f.lo / 1000, 2)}–${this._fmt(f.hi / 1000, 2)} ${L.kw}</span>`);
       if (a && Math.abs(a.t - t) < 10 * 60 * 1000) rows.push(`<span style="color:${c.color_actual}">${esc(L.actual)} ${this._fmt(a.w / 1000, 2)} ${L.kw}</span>`);
+      if (load) rows.push(`<span class="muted">${esc(L.load)} ${this._fmt(load(t) / 1000, 2)} ${L.kw}</span>`);
       tip.innerHTML = rows.join("");
       tip.hidden = false;
       const wrap = this.shadowRoot.querySelector(".wrap").getBoundingClientRect();
@@ -737,6 +811,286 @@ class HeliosOracleCard extends HTMLElement {
     };
     svg.addEventListener("pointermove", move);
     svg.addEventListener("pointerleave", leave);
+  }
+
+
+  // ------------------------------------------------------------------ header, tabs, actions
+
+  _views(d) {
+    const c = this._config;
+    const views = [...DAYS];
+    if (c.show_week_tab) views.push("week");
+    if (c.show_sky_tab && d.planes.some((p) => p.map.sky_map)) views.push("sky");
+    return views;
+  }
+
+  _header(title, d) {
+    const c = this._config;
+    const L = this._l();
+    const out = [`<div class="head"><div class="brand"><span class="logo">${LOGO}</span><span class="title">${esc(title)}</span></div>`];
+    if (c.show_day_tabs) {
+      out.push(`<div class="tabs" role="tablist">`);
+      for (const key of this._views(d)) {
+        const on = key === this._day;
+        out.push(`<button role="tab" class="tab${on ? " on" : ""}" data-day="${key}" aria-selected="${on}">${esc(L.days[key])}</button>`);
+      }
+      out.push(`</div>`);
+    }
+    out.push(`</div>`);
+    return out.join("");
+  }
+
+  _moreInfo(entityId) {
+    if (!entityId) return;
+    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
+  }
+
+  _bindCommon() {
+    const root = this.shadowRoot;
+    root.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => this._setDay(b.dataset.day)));
+    root.querySelectorAll("[data-sky]").forEach((b) => b.addEventListener("click", () => { this._skyIdx = Number(b.dataset.sky); this._render(); }));
+    root.querySelectorAll("[data-action], [data-entity]").forEach((el) => {
+      if (el.classList.contains("tab")) return;
+      el.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (el.dataset.action === "window" && this._config.window_script) this._windowDialog();
+        else if (el.dataset.action === "window") {
+          const dayIdx = Math.max(DAYS.indexOf(this._day), 0);
+          this._moreInfo(el.dataset.entity || this._disc?.siteMap?.[dayIdx === 1 ? "best_window_tomorrow" : "best_window_today"]);
+        } else this._moreInfo(el.dataset.entity);
+      });
+    });
+  }
+
+  _windowDialog() {
+    const L = this._l();
+    const d = this._disc;
+    const dayIdx = Math.max(DAYS.indexOf(this._day), 0);
+    const ws = this._state(d?.siteMap?.[dayIdx === 1 ? "best_window_tomorrow" : "best_window_today"]);
+    if (!ws || ["unknown", "unavailable"].includes(ws.state)) return;
+    const wrap = this.shadowRoot.querySelector(".wrap");
+    const box = document.createElement("div");
+    box.className = "dialog";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    const s = new Date(ws.state);
+    const e = new Date(ws.attributes.end);
+    box.innerHTML = `<div class="dlg"><b>${esc(L.start_q)}</b><span>${this._time(s)}–${this._time(e)} · ${this._fmt(num(ws.attributes.surplus_kwh) ?? 0)} ${L.kwh} ${esc(L.surplus)}</span><span class="muted">${esc(this._state(this._config.window_script)?.attributes?.friendly_name || this._config.window_script)}</span><div class="btns"><button class="btn ghost" data-x="cancel">${esc(L.cancel)}</button><button class="btn" data-x="ok">${esc(L.start)}</button></div></div>`;
+    wrap.appendChild(box);
+    const close = () => box.remove();
+    box.addEventListener("click", (ev) => { if (ev.target === box) close(); });
+    box.querySelector('[data-x="cancel"]').addEventListener("click", close);
+    box.querySelector('[data-x="ok"]').addEventListener("click", async () => {
+      const btn = box.querySelector('[data-x="ok"]');
+      btn.disabled = true;
+      try {
+        await this._hass.callService("script", "turn_on", {
+          entity_id: this._config.window_script,
+          variables: { window_start: s.toISOString(), window_end: e.toISOString(), surplus_kwh: num(ws.attributes.surplus_kwh), pv_kwh: num(ws.attributes.pv_kwh) },
+        });
+        btn.textContent = L.started;
+        setTimeout(close, 900);
+      } catch (err) {
+        console.warn("helios-oracle-card: script", err);
+        btn.textContent = L.failed;
+        btn.disabled = false;
+      }
+    });
+    box.querySelector('[data-x="ok"]').focus();
+  }
+
+  // ------------------------------------------------------------------ sky map view
+
+  _skyView(d) {
+    const L = this._l();
+    const maps = d.planes.filter((p) => p.map.sky_map);
+    if (!maps.length) return `<div class="empty">${esc(L.sky_none)}</div>`;
+    const idx = Math.min(this._skyIdx || 0, maps.length - 1);
+    const st = this._state(maps[idx].map.sky_map);
+    const pic = st?.attributes?.entity_picture;
+    const src = pic ? (this._hass.hassUrl ? this._hass.hassUrl(pic) : pic) : "";
+    const chips = maps.length > 1
+      ? `<div class="chips">${maps.map((m, i) => `<button class="chip${i === idx ? " on" : ""}" data-sky="${i}">${esc(m.name)}</button>`).join("")}</div>`
+      : "";
+    return `${chips}<div class="sky">${src ? `<img src="${esc(src)}" alt="${esc(maps[idx].name)}" data-entity="${esc(maps[idx].map.sky_map)}">` : `<div class="empty">${esc(L.loading)}</div>`}</div><div class="hint">${esc(L.sky_hint)}</div>`;
+  }
+
+  // ------------------------------------------------------------------ week view
+
+  async _loadWeek(d) {
+    const now = Date.now();
+    if (this._week && now - this._week.at < 30 * 60 * 1000) return;
+    if (this._weekLoading || !this._hass?.callWS) return;
+    this._weekLoading = true;
+    const start = addDays(startOfDay(new Date()), -7);
+    const week = { at: now, actual: {}, forecast: {} };
+    const dayKey = (t) => startOfDay(new Date(t)).getTime();
+    try {
+      const actualId = this._config.actual_entity;
+      if (actualId) {
+        const unit = (this._state(actualId)?.attributes?.unit_of_measurement || "W").toLowerCase();
+        const factor = unit === "kw" ? 1 : unit === "mw" ? 1000 : 0.001;
+        const res = await this._hass.callWS({
+          type: "recorder/statistics_during_period",
+          start_time: start.toISOString(),
+          statistic_ids: [actualId],
+          period: "day",
+          types: ["mean"],
+        });
+        for (const row of res?.[actualId] || []) {
+          const t = typeof row.start === "number" ? row.start : new Date(row.start).getTime();
+          if (row.mean !== null && row.mean !== undefined) week.actual[dayKey(t)] = Number(row.mean) * factor * 24;
+        }
+      }
+      const energyId = d.siteMap.energy_today;
+      if (energyId) {
+        const res = await this._hass.callWS({
+          type: "history/history_during_period",
+          start_time: start.toISOString(),
+          entity_ids: [energyId],
+          minimal_response: true,
+          no_attributes: true,
+          significant_changes_only: false,
+        });
+        // forecast of a day = value of "energy today" at 05:00 that morning (before the sun, i.e. day-ahead)
+        const pts = (res?.[energyId] || [])
+          .map((p) => ({ t: typeof p.lu === "number" ? p.lu * 1000 : new Date(p.last_updated ?? p.last_changed).getTime(), v: num(p.s ?? p.state) }))
+          .filter((p) => p.v !== null);
+        for (let i = 0; i < 7; i++) {
+          const day = addDays(start, i).getTime();
+          const at = day + 5 * HOUR_MS;
+          const before = pts.filter((p) => p.t >= day && p.t <= at).at(-1) || pts.find((p) => p.t > at && p.t < day + DAY_MS);
+          if (before) week.forecast[day] = before.v;
+        }
+      }
+    } catch (err) {
+      console.warn("helios-oracle-card: week", err);
+    } finally {
+      this._weekLoading = false;
+    }
+    this._week = week;
+    if (this._day === "week") this._render();
+  }
+
+  _weekView(d, total) {
+    const c = this._config;
+    const L = this._l();
+    if (!this._week) return `<div class="empty">${esc(L.loading)}</div>`;
+    const today = startOfDay(new Date()).getTime();
+    const step = total.length > 1 ? total[1].t - total[0].t : 15 * 60 * 1000;
+    const sumDay = (day, key) => total.filter((p) => p.t >= day && p.t < day + DAY_MS).reduce((a, p) => a + ((p[key] ?? p.w) * step) / HOUR_MS, 0) / 1000;
+    const todayActual = c.actual_entity ? this._actualPoints(today, today + DAY_MS).reduce((a, p) => a + (p.w * (p.to - p.from)) / HOUR_MS, 0) / 1000 : null;
+    const rows = [];
+    for (let i = -7; i <= 2; i++) {
+      const day = addDays(new Date(today), i).getTime();
+      const future = i >= 0;
+      const fc = future ? [num(this._state(d.siteMap.energy_today)?.state), num(this._state(d.siteMap.energy_tomorrow)?.state), num(this._state(d.siteMap.energy_day_after_tomorrow)?.state)][i] ?? sumDay(day, "w") : this._week.forecast[day] ?? null;
+      const act = i < 0 ? this._week.actual[day] ?? null : i === 0 ? todayActual : null;
+      const hasBand = future && total.some((p) => p.t >= day && p.t < day + DAY_MS && p.lo !== null);
+      rows.push({ day, i, fc, act, lo: hasBand ? sumDay(day, "lo") : null, hi: hasBand ? sumDay(day, "hi") : null });
+    }
+    const maxV = Math.max(...rows.flatMap((r) => [r.fc, r.act, r.hi].filter((v) => v !== null)), 0.5);
+    const W = Math.max(260, (this._width || this.clientWidth || 480) - 24);
+    const H = Math.max(160, Number(c.chart_height) || 220);
+    const padL = 34;
+    const padB = 34;
+    const padT = 28;
+    const ih = H - padT - padB;
+    const gw = (W - padL - 6) / rows.length;
+    const bw = Math.min(14, gw * 0.32);
+    const yStep = niceStep(maxV * 1.08);
+    const yMax = yStep * 4;
+    const y = (v) => padT + ih - (Math.min(v, yMax) / yMax) * ih;
+    const out = [`<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(L.week_title)}" style="height:${H}px">`];
+    for (let k = 0; k <= 4; k++) {
+      const v = yStep * k;
+      out.push(`<line x1="${padL}" x2="${W - 6}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="grid"/>`);
+      out.push(`<text x="${padL - 6}" y="${(y(v) + 4).toFixed(1)}" class="ax" text-anchor="end">${this._fmt(v, k === 0 || Number.isInteger(yStep) ? 0 : 1)}</text>`);
+    }
+    out.push(`<text x="${padL - 6}" y="${padT - 14}" class="ax" text-anchor="end">${L.kwh}</text>`);
+    const errs = [];
+    rows.forEach((r, k) => {
+      const cx = padL + gw * k + gw / 2;
+      if (r.i === 0) out.push(`<rect x="${(cx - gw / 2 + 1).toFixed(1)}" y="${padT - 4}" width="${(gw - 2).toFixed(1)}" height="${ih + 4}" rx="6" fill="var(--ho-tile)"/>`);
+      const hasAct = r.act !== null && r.act !== undefined;
+      const fx = hasAct ? cx - bw - 1 : cx - bw / 2;
+      if (r.fc !== null) {
+        const opacity = r.i > 0 ? ".55" : "1";
+        out.push(`<rect x="${fx.toFixed(1)}" y="${y(r.fc).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(r.fc)).toFixed(1)}" rx="3" fill="${c.color_forecast}" fill-opacity="${opacity}"/>`);
+        if (r.lo !== null && r.hi !== null) {
+          const wx = fx + bw / 2;
+          out.push(`<line x1="${wx.toFixed(1)}" x2="${wx.toFixed(1)}" y1="${y(r.hi).toFixed(1)}" y2="${y(r.lo).toFixed(1)}" stroke="var(--ho-fg)" stroke-width="1.5" opacity=".7"/>`);
+          for (const v of [r.lo, r.hi]) out.push(`<line x1="${(wx - 4).toFixed(1)}" x2="${(wx + 4).toFixed(1)}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--ho-fg)" stroke-width="1.5" opacity=".7"/>`);
+        }
+      }
+      if (hasAct) out.push(`<rect x="${(cx + 1).toFixed(1)}" y="${y(r.act).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(r.act)).toFixed(1)}" rx="3" fill="${c.color_actual}"/>`);
+      if (r.i < 0 && r.fc && r.act) {
+        const e = ((r.fc - r.act) / r.act) * 100;
+        errs.push(Math.abs(e));
+        const col = Math.abs(e) <= 10 ? "#2FD38A" : Math.abs(e) <= 25 ? "#F5A524" : "#FF6B6B";
+        out.push(`<text x="${cx.toFixed(1)}" y="${(Math.min(y(r.fc), y(r.act)) - 5).toFixed(1)}" class="tiny" text-anchor="middle" fill="${col}">${e > 0 ? "+" : ""}${this._fmt(e, 0)}</text>`);
+      }
+      const dt = new Date(r.day);
+      const wd = new Intl.DateTimeFormat(this._locale(), { weekday: "short" }).format(dt).replace(".", "");
+      out.push(`<text x="${cx.toFixed(1)}" y="${H - 18}" class="ax${r.i === 0 ? " strong" : ""}" text-anchor="middle">${esc(wd)}</text>`);
+      out.push(`<text x="${cx.toFixed(1)}" y="${H - 4}" class="tiny muted" text-anchor="middle">${dt.getDate()}.</text>`);
+    });
+    out.push(`</svg>`);
+    const leg = [`<span><i style="background:${c.color_forecast}"></i>${esc(L.forecast)}</span>`];
+    if (c.actual_entity) leg.push(`<span><i style="background:${c.color_actual}"></i>${esc(L.actual)}</span>`);
+    if (rows.some((r) => r.lo !== null)) leg.push(`<span><i class="whisker"></i>${esc(L.band)}</span>`);
+    out.push(`<div class="legend">${leg.join("")}</div></div>`);
+    const info = [];
+    if (errs.length) info.push(`<span class="acc ${errs.reduce((a, b) => a + b, 0) / errs.length <= 10 ? "good" : errs.reduce((a, b) => a + b, 0) / errs.length <= 25 ? "ok" : "bad"}">${esc(L.week_err)} <b>±${this._fmt(errs.reduce((a, b) => a + b, 0) / errs.length, 0)} %</b></span>`);
+    if (!c.actual_entity) info.push(`<span class="muted">${esc(L.week_none)}</span>`);
+    if (info.length) out.push(`<div class="accuracy">${info.join("")}</div>`);
+    return out.join("");
+  }
+
+  // ------------------------------------------------------------------ compact layout
+
+  _renderCompact(d, total) {
+    const c = this._config;
+    const L = this._l();
+    const today = startOfDay(new Date()).getTime();
+    const step = total.length > 1 ? total[1].t - total[0].t : 15 * 60 * 1000;
+    const pts = total.filter((p) => p.t >= today && p.t < today + DAY_MS);
+    const sv = (key) => num(this._state(d.siteMap[key])?.state);
+    const energy = sv("energy_today") ?? pts.reduce((a, p) => a + (p.w * step) / HOUR_MS, 0) / 1000;
+    const remaining = sv("energy_today_remaining");
+    const chips = [];
+    const sub = `${esc(c.title || L.days.today)}${remaining !== null ? ` · ${esc(L.remaining)} ${this._fmt(remaining)}` : ""}`;
+    const ws = this._state(d.siteMap.best_window_today);
+    if (ws && !["unknown", "unavailable"].includes(ws.state)) chips.push(`<button class="chip" data-action="window" data-entity="${esc(ws.entity_id)}" style="color:${c.color_window}">${this._time(new Date(ws.state))}–${this._time(new Date(ws.attributes.end))}</button>`);
+    const bf = this._state(d.siteMap.battery_full_time);
+    if (bf && !["unknown", "unavailable"].includes(bf.state)) chips.push(`<button class="chip" data-entity="${esc(bf.entity_id)}" style="color:${c.color_soc}">${esc(L.full_short)} ${this._time(new Date(bf.state))}</button>`);
+    // sparkline
+    const sunny = pts.filter((p) => p.w > 1);
+    const from = sunny.length ? sunny[0].t - HOUR_MS / 2 : today + 7 * HOUR_MS;
+    const to = sunny.length ? sunny.at(-1).t + step + HOUR_MS / 2 : today + 18 * HOUR_MS;
+    const actual = c.show_actual && c.actual_entity ? this._actualPoints(today, today + DAY_MS) : [];
+    const maxW = Math.max(...pts.map((p) => p.w), ...actual.map((p) => p.w), 1);
+    const W = 120;
+    const H = 44;
+    const x = (t) => ((t - from) / (to - from)) * W;
+    const y = (w) => H - 2 - (w / maxW) * (H - 6);
+    const inR = pts.filter((p) => p.t + step >= from && p.t <= to);
+    const line = inR.map((p) => [x(p.t + step / 2), y(p.w)]);
+    let spark = "";
+    if (line.length > 1) {
+      spark += `<path d="${smoothPath(line)} L${line.at(-1)[0].toFixed(1)},${H} L${line[0][0].toFixed(1)},${H} Z" fill="${c.color_forecast}" fill-opacity=".25"/><path d="${smoothPath(line)}" fill="none" stroke="${c.color_forecast}" stroke-width="2"/>`;
+      const a = actual.filter((p) => p.t >= from && p.t <= to);
+      if (a.length > 1) spark += `<path d="${smoothPath(a.map((p) => [x(p.t), y(p.w)]))}" fill="none" stroke="${c.color_actual}" stroke-width="2"/>`;
+      const now = Date.now();
+      if (now > from && now < to) spark += `<line x1="${x(now).toFixed(1)}" x2="${x(now).toFixed(1)}" y1="0" y2="${H}" class="now"/>`;
+    }
+    this.shadowRoot.innerHTML = `${this._style()}<ha-card><div class="wrap compact" style="${this._themeVars()}">
+<span class="logo">${LOGO}</span>
+<button class="cval link" data-entity="${esc(d.siteMap.energy_today || "")}"><span class="val">${this._fmt(energy)}</span><span class="unit">${L.kwh}</span><span class="lbl">${sub}</span></button>
+<div class="cchips">${chips.join("")}</div>
+<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${spark}</svg>
+</div></ha-card>`;
+    this._bindCommon();
   }
 
   _style() {
@@ -782,6 +1136,37 @@ ha-card{overflow:hidden}
 .acc.good b{color:#2FD38A}.acc.ok b{color:#F5A524}.acc.bad b{color:#FF6B6B}
 .tip{position:absolute;pointer-events:none;background:var(--ho-bg);border:1px solid var(--ho-grid);box-shadow:0 4px 14px rgba(0,0,0,.25);border-radius:10px;padding:8px 10px;font-size:12px;display:flex;flex-direction:column;gap:2px;min-width:130px;z-index:2}
 .tip[hidden]{display:none}
+button.link,button.tile,button.chip{font:inherit;color:inherit;text-align:left;border:0;cursor:pointer}
+button.link{background:none;padding:0;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+button.tile:hover,button.chip:hover,button.link:hover .val{filter:brightness(1.12)}
+button.tile:focus-visible,button.chip:focus-visible,button.link:focus-visible{outline:2px solid ${this._config.color_forecast};outline-offset:2px}
+.range{white-space:nowrap}
+.muted{color:var(--ho-muted)}
+.wband{cursor:pointer}
+.tiny{font-size:11px;font-weight:600}
+text.muted{fill:var(--ho-muted)}
+.ax.strong{fill:var(--ho-fg);font-weight:700}
+.legend i.whisker{width:2px;height:12px;background:var(--ho-fg);opacity:.7;border-radius:1px;margin:0 9px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+.wrap .chip{background:var(--ho-tile);border-radius:999px;padding:6px 12px;font-size:13px;min-height:32px}
+.wrap .chip.on{background:var(--ho-fg);color:var(--ho-bg);font-weight:600}
+.sky{display:flex;justify-content:center}
+.sky img{width:100%;max-width:460px;height:auto;border-radius:16px;cursor:zoom-in}
+.hint{font-size:12px;color:var(--ho-muted);text-align:center;margin-top:8px}
+.dialog{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:5;border-radius:inherit}
+.dlg{background:var(--ho-bg);color:var(--ho-fg);border-radius:16px;padding:18px;max-width:300px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+.btn{font:inherit;font-weight:600;border:0;border-radius:999px;padding:8px 16px;min-height:40px;cursor:pointer;background:${this._config.color_window};color:#0b1a12}
+.btn.ghost{background:var(--ho-tile);color:var(--ho-fg)}
+.wrap.compact{display:flex;align-items:center;gap:12px;padding:12px 14px;flex-wrap:nowrap}
+.compact .logo{width:30px;height:30px}
+.cval .val{font-size:24px;font-weight:700}
+.cval .unit{font-size:13px;color:var(--ho-muted)}
+.cval .lbl{font-size:12px;color:var(--ho-muted);width:100%}
+.cchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--ho-muted);flex:1 1 0;min-width:0;justify-content:center}
+.cchips b{color:var(--ho-fg)}
+.wrap .cchips .chip{padding:4px 9px;min-height:30px;font-size:12px;font-weight:600}
+.spark{width:120px;height:44px;flex:none;margin-left:auto}
 </style>`;
   }
 }
@@ -796,7 +1181,9 @@ const ED = {
       forecast_entity: "Prognose-Sensor (optional, überschreibt das Gerät)",
       actual_entity: "Ist-Leistung PV gesamt",
       soc_entity: "Batterie-Ladestand",
+      window_script: "Skript für das beste Zeitfenster",
       title: "Titel",
+      layout: "Layout",
       default_day: "Start-Ansicht",
       language: "Sprache",
       theme: "Darstellung",
@@ -805,9 +1192,13 @@ const ED = {
       show_stats: "Kennzahlen",
       show_tiles: "Kacheln",
       show_accuracy: "Prognosegüte",
+      show_week_tab: "Tab „Woche“",
+      show_sky_tab: "Tab „Himmel“",
       chart_height: "Diagrammhöhe",
       auto_range: "Nur Sonnenstunden zeigen",
       show_actual: "Ist-Kurve",
+      show_band: "Bandbreite",
+      show_load: "Verbrauch",
       show_planes: "Flächen gestapelt",
       show_window: "Bestes Zeitfenster",
       show_soc: "Batterie-Ladestand",
@@ -816,14 +1207,16 @@ const ED = {
       color_actual: "Ist",
       color_window: "Zeitfenster",
       color_soc: "Ladestand",
+      color_load: "Verbrauch",
       refresh_minutes: "Verlauf neu laden alle",
     },
     helpers: {
       device: "Das Anlagen-Gerät von Helios Oracle – die Sensoren werden automatisch gefunden",
       actual_entity: "Leistung in W oder kW – für die Ist-Kurve und „bisher“",
       soc_entity: "Für den Ladestand-Verlauf des Tages (die Prognose kommt von Helios Oracle)",
+      window_script: "Wird beim Tippen auf das Zeitfenster nach Rückfrage gestartet – mit den Variablen window_start, window_end, surplus_kwh, pv_kwh",
     },
-    opts: { today: "Heute", tomorrow: "Morgen", day_after: "Übermorgen", auto: "Automatisch", de: "Deutsch", en: "English", dark: "Dunkel", light: "Hell" },
+    opts: { today: "Heute", tomorrow: "Morgen", day_after: "Übermorgen", week: "Woche", sky: "Himmel", auto: "Automatisch", de: "Deutsch", en: "English", dark: "Dunkel", light: "Hell", full: "Voll", compact: "Kompakt" },
   },
   en: {
     sections: { source: "Source", display: "Display", chart: "Chart", colors: "Colours", advanced: "Advanced" },
@@ -832,7 +1225,9 @@ const ED = {
       forecast_entity: "Forecast sensor (optional, overrides the device)",
       actual_entity: "Actual PV power (total)",
       soc_entity: "Battery state of charge",
+      window_script: "Script for the best time window",
       title: "Title",
+      layout: "Layout",
       default_day: "Start view",
       language: "Language",
       theme: "Theme",
@@ -841,9 +1236,13 @@ const ED = {
       show_stats: "Key figures",
       show_tiles: "Tiles",
       show_accuracy: "Forecast accuracy",
+      show_week_tab: "\"Week\" tab",
+      show_sky_tab: "\"Sky\" tab",
       chart_height: "Chart height",
       auto_range: "Sun hours only",
       show_actual: "Actual curve",
+      show_band: "Forecast range",
+      show_load: "Consumption",
       show_planes: "Stack planes",
       show_window: "Best time window",
       show_soc: "Battery state of charge",
@@ -852,14 +1251,16 @@ const ED = {
       color_actual: "Actual",
       color_window: "Time window",
       color_soc: "State of charge",
+      color_load: "Consumption",
       refresh_minutes: "Reload history every",
     },
     helpers: {
       device: "The site device of Helios Oracle – its sensors are found automatically",
       actual_entity: "Power in W or kW – for the actual curve and \"so far\"",
       soc_entity: "For today's charge history (the forecast comes from Helios Oracle)",
+      window_script: "Started after a confirmation when you tap the time window – with the variables window_start, window_end, surplus_kwh, pv_kwh",
     },
-    opts: { today: "Today", tomorrow: "Tomorrow", day_after: "Day after tomorrow", auto: "Automatic", de: "Deutsch", en: "English", dark: "Dark", light: "Light" },
+    opts: { today: "Today", tomorrow: "Tomorrow", day_after: "Day after tomorrow", week: "Week", sky: "Sky", auto: "Automatic", de: "Deutsch", en: "English", dark: "Dark", light: "Light", full: "Full", compact: "Compact" },
   },
 };
 
@@ -893,12 +1294,14 @@ class HeliosOracleCardEditor extends HTMLElement {
         { name: "device", selector: { device: { integration: DOMAIN } } },
         { name: "actual_entity", selector: { entity: { domain: "sensor", device_class: "power" } } },
         { name: "soc_entity", selector: { entity: { domain: "sensor", device_class: "battery" } } },
+        { name: "window_script", selector: { entity: { domain: "script" } } },
         { name: "forecast_entity", selector: { entity: { domain: "sensor", integration: DOMAIN } } },
       ], true),
       sec("display", "mdi:view-dashboard-outline", [
         { name: "title", selector: { text: {} } },
         grid([
-          { name: "default_day", selector: sel([["today", o.today], ["tomorrow", o.tomorrow], ["day_after", o.day_after]]) },
+          { name: "layout", selector: sel([["full", o.full], ["compact", o.compact]]) },
+          { name: "default_day", selector: sel([["today", o.today], ["tomorrow", o.tomorrow], ["day_after", o.day_after], ["week", o.week], ["sky", o.sky]]) },
           { name: "language", selector: sel([["auto", o.auto], ["de", o.de], ["en", o.en]]) },
         ]),
         grid([
@@ -907,6 +1310,8 @@ class HeliosOracleCardEditor extends HTMLElement {
           { name: "show_stats", selector: bool },
           { name: "show_tiles", selector: bool },
           { name: "show_accuracy", selector: bool },
+          { name: "show_week_tab", selector: bool },
+          { name: "show_sky_tab", selector: bool },
         ]),
       ]),
       sec("chart", "mdi:chart-areaspline", [
@@ -914,6 +1319,8 @@ class HeliosOracleCardEditor extends HTMLElement {
         grid([
           { name: "auto_range", selector: bool },
           { name: "show_actual", selector: bool },
+          { name: "show_band", selector: bool },
+          { name: "show_load", selector: bool },
           { name: "show_planes", selector: bool },
           { name: "show_window", selector: bool },
           { name: "show_soc", selector: bool },

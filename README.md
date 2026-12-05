@@ -16,13 +16,21 @@
 - 🔋 **Battery** – today's state of charge, the forecast curve and *full at*
 - 🧱 **Planes stacked** (optional) – see which roof delivers what
 - 🎯 **Forecast error yesterday** per plane – green / amber / red
+- 📊 **Forecast range** – pessimistic / optimistic band around the curve and as "Range" in the key figures
+- 🏠 **Household consumption** – the learned load profile as a dashed line, so you see where the surplus is
+- 🗓️ **Week tab** – forecast vs. actual of the last 7 days plus the next 3 days with range, deviation per day and on average
+- 🗺️ **Sky tab** – the learned sky map of every plane (where shading costs yield)
+- 🧩 **Compact layout** – one line with today's kWh, time window, battery and sparkline
+- 👆 **Tap actions** – tap the time window to start a script (with confirmation), tap a tile to open its details
 - 🔎 **Zero entity hunting** – pick the Helios Oracle device, all sensors are found automatically
 - 🎨 Visual editor with colours, auto/dark/light, German & English
 
+<p align="center"><img src="images/preview-week.png" width="400" alt="Week"> <img src="images/preview-sky.png" width="400" alt="Sky map"></p>
 <p align="center"><img src="images/preview-light.png" width="400" alt="Light theme with stacked planes"> <img src="images/preview-tomorrow.png" width="400" alt="Tomorrow"></p>
+<p align="center"><img src="images/preview-compact.png" width="460" alt="Compact layout"></p>
 
 ## Requirements
-- [Helios Oracle](https://github.com/muhkuh666/helios-oracle) **0.4.0 or newer**
+- [Helios Oracle](https://github.com/muhkuh666/helios-oracle) **0.5.0 or newer** (range, consumption line); 0.4.0 works without them
 - Optional: a sensor with your total PV power (W/kW) for the actual curve, and your battery state of charge (%)
 
 ## Installation
@@ -47,16 +55,34 @@ show_planes: true
 | `actual_entity` | – | total PV power (W/kW) |
 | `soc_entity` | – | battery state of charge (%) |
 | `forecast_entity` | – | override: the site's *Power now* sensor |
+| `window_script` | – | script started from the time window (variables `window_start`, `window_end`, `surplus_kwh`, `pv_kwh`) |
 | `title` | PV forecast | |
-| `default_day` | `today` | `today`, `tomorrow`, `day_after` |
+| `layout` | `full` | `full`, `compact` |
+| `default_day` | `today` | `today`, `tomorrow`, `day_after`, `week`, `sky` |
 | `language` | `auto` | `auto`, `de`, `en` |
 | `theme` | `auto` | `auto`, `dark`, `light` |
 | `chart_height` | 220 | px |
 | `auto_range` | true | show sun hours only |
-| `show_header`, `show_day_tabs`, `show_stats`, `show_tiles`, `show_accuracy` | true | sections |
-| `show_actual`, `show_planes` (false), `show_window`, `show_soc`, `show_now_line` | true | chart layers |
-| `color_forecast`, `color_actual`, `color_window`, `color_soc` | | colours |
+| `show_header`, `show_day_tabs`, `show_stats`, `show_tiles`, `show_accuracy`, `show_week_tab`, `show_sky_tab` | true | sections |
+| `show_actual`, `show_band`, `show_load`, `show_planes` (false), `show_window`, `show_soc`, `show_now_line` | true | chart layers |
+| `color_forecast`, `color_actual`, `color_window`, `color_soc`, `color_load` | | colours |
 | `refresh_minutes` | 5 | reload history |
+
+### Starting an appliance in the best time window
+Tap the window in the chart or its tile → confirm → your script runs with the window as variables. Example that waits for the window to begin:
+
+```yaml
+script:
+  dishwasher_in_window:
+    fields: { window_start: {}, window_end: {} }
+    sequence:
+      - wait_template: "{{ now() >= as_datetime(window_start) }}"
+        timeout: "12:00:00"
+      - action: switch.turn_on
+        target: { entity_id: switch.dishwasher }
+```
+
+The week tab uses the long-term statistics of your PV power sensor (it needs `state_class: measurement`) and the history of *Energy today*.
 
 The battery tile and *full at* need the battery options of Helios Oracle (state of charge sensor + capacity).
 

@@ -1,16 +1,15 @@
-## Helios Oracle Card 0.1.0 ☀️
+## Helios Oracle Card 0.2.0 🗓️🗺️
 
-First release · Erste Version
+### New / Neu
+- **Week tab** – forecast vs. actual of the last 7 days plus the next 3 days, deviation per day and on average · **Tab „Woche“** – Prognose gegen Ist der letzten 7 Tage plus die nächsten 3, Abweichung je Tag und im Schnitt
+- **Sky tab** – the learned sky map of every plane · **Tab „Himmel“** – die gelernte Himmelskarte jeder Fläche
+- **Forecast range** – pessimistic / optimistic band and "Range" in the key figures (Helios Oracle ≥ 0.5.0) · **Prognose-Bandbreite** – Band und „Spanne“ in den Kennzahlen
+- **Household consumption** as a dashed line (Helios Oracle ≥ 0.5.0) · **Hausverbrauch** als gestrichelte Linie
+- **Compact layout** – one line for phones and side bars · **Kompaktmodus** – eine Zeile für Handy und Seitenleiste
+- **Tap actions** – start a script in the best time window (with confirmation), tiles open their details · **Tipp-Aktionen** – Skript im besten Zeitfenster starten (mit Rückfrage), Kacheln öffnen die Details
 
-- **Forecast vs. actual** – the PV forecast of [Helios Oracle](https://github.com/muhkuh666/helios-oracle) as an area, your measured PV power as a line · **Prognose gegen Ist** – Prognose als Fläche, gemessene PV-Leistung als Linie
-- **Today / tomorrow / day after** with kWh, "so far", "left" and peak · **Heute / Morgen / Übermorgen** mit kWh, „bisher“, „noch“ und Spitze
-- **Best time window** highlighted in the chart · **Bestes Zeitfenster** im Diagramm markiert
-- **Battery**: today's state of charge, the forecast curve and "full at" · **Batterie**: Ladestand heute, Prognosekurve und „voll um“
-- **Planes stacked** (optional) and **forecast error yesterday** per plane · **Flächen gestapelt** (optional) und **Abweichung gestern** je Fläche
-- Finds all Helios Oracle sensors by itself – just pick the device · Findet alle Helios-Oracle-Sensoren selbst – nur das Gerät wählen
-- Visual editor with colours, German & English · Grafischer Editor mit Farben, Deutsch & Englisch
-
-Requires the integration **Helios Oracle ≥ 0.4.0** · Benötigt die Integration **Helios Oracle ≥ 0.4.0**
+### Improved / Verbessert
+- Rounder axis steps, sharper labels at any card width · Rundere Achsenschritte, scharfe Beschriftung bei jeder Kartenbreite
 
 **Install:** HACS → Custom repositories → `https://github.com/muhkuh666/helios-oracle-card` (type **Dashboard**)
 

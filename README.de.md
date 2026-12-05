@@ -13,13 +13,21 @@
 - 🔋 **Batterie** – Ladestand heute, Prognosekurve und *voll um*
 - 🧱 **Flächen gestapelt** (optional) – welches Dach liefert was
 - 🎯 **Abweichung gestern** je Fläche – grün / gelb / rot
+- 📊 **Prognose-Bandbreite** – pessimistisches / optimistisches Band um die Kurve und als „Spanne“ in den Kennzahlen
+- 🏠 **Hausverbrauch** – das gelernte Verbrauchsprofil als gestrichelte Linie, so siehst du, wo der Überschuss liegt
+- 🗓️ **Tab „Woche“** – Prognose gegen Ist der letzten 7 Tage plus die nächsten 3 Tage mit Bandbreite, Abweichung je Tag und im Schnitt
+- 🗺️ **Tab „Himmel“** – die gelernte Himmelskarte jeder Fläche (wo Verschattung Ertrag kostet)
+- 🧩 **Kompaktmodus** – eine Zeile mit kWh heute, Zeitfenster, Batterie und Mini-Kurve
+- 👆 **Tipp-Aktionen** – Zeitfenster antippen startet ein Skript (mit Rückfrage), Kacheln öffnen die Details
 - 🔎 **Keine Entity-Suche** – Helios-Oracle-Gerät wählen, alle Sensoren werden automatisch gefunden
 - 🎨 Grafischer Editor mit Farben, Automatisch/Dunkel/Hell, Deutsch & Englisch
 
+<p align="center"><img src="images/preview-week.png" width="400" alt="Woche"> <img src="images/preview-sky.png" width="400" alt="Himmelskarte"></p>
 <p align="center"><img src="images/preview-light.png" width="400" alt="Hell mit gestapelten Flächen"> <img src="images/preview-tomorrow.png" width="400" alt="Morgen"></p>
+<p align="center"><img src="images/preview-compact.png" width="460" alt="Kompaktmodus"></p>
 
 ## Voraussetzungen
-- [Helios Oracle](https://github.com/muhkuh666/helios-oracle) **ab 0.4.0**
+- [Helios Oracle](https://github.com/muhkuh666/helios-oracle) **ab 0.5.0** (Bandbreite, Verbrauchslinie); mit 0.4.0 geht es ohne diese
 - Optional: ein Sensor mit der gesamten PV-Leistung (W/kW) für die Ist-Kurve und der Batterie-Ladestand (%)
 
 ## Installation
@@ -44,16 +52,34 @@ show_planes: true
 | `actual_entity` | – | gesamte PV-Leistung (W/kW) |
 | `soc_entity` | – | Batterie-Ladestand (%) |
 | `forecast_entity` | – | Überschreibt den Sensor *Leistung jetzt* der Anlage |
+| `window_script` | – | Skript, das vom Zeitfenster aus gestartet wird (Variablen `window_start`, `window_end`, `surplus_kwh`, `pv_kwh`) |
 | `title` | PV-Prognose | |
-| `default_day` | `today` | `today`, `tomorrow`, `day_after` |
+| `layout` | `full` | `full`, `compact` |
+| `default_day` | `today` | `today`, `tomorrow`, `day_after`, `week`, `sky` |
 | `language` | `auto` | `auto`, `de`, `en` |
 | `theme` | `auto` | `auto`, `dark`, `light` |
 | `chart_height` | 220 | px |
 | `auto_range` | true | nur Sonnenstunden zeigen |
-| `show_header`, `show_day_tabs`, `show_stats`, `show_tiles`, `show_accuracy` | true | Bereiche |
-| `show_actual`, `show_planes` (false), `show_window`, `show_soc`, `show_now_line` | true | Diagramm-Ebenen |
-| `color_forecast`, `color_actual`, `color_window`, `color_soc` | | Farben |
+| `show_header`, `show_day_tabs`, `show_stats`, `show_tiles`, `show_accuracy`, `show_week_tab`, `show_sky_tab` | true | Bereiche |
+| `show_actual`, `show_band`, `show_load`, `show_planes` (false), `show_window`, `show_soc`, `show_now_line` | true | Diagramm-Ebenen |
+| `color_forecast`, `color_actual`, `color_window`, `color_soc`, `color_load` | | Farben |
 | `refresh_minutes` | 5 | Verlauf neu laden |
+
+### Gerät im besten Zeitfenster starten
+Zeitfenster im Diagramm oder die Kachel antippen → bestätigen → dein Skript läuft mit dem Zeitfenster als Variablen. Beispiel, das auf den Beginn wartet:
+
+```yaml
+script:
+  spuelmaschine_im_zeitfenster:
+    fields: { window_start: {}, window_end: {} }
+    sequence:
+      - wait_template: "{{ now() >= as_datetime(window_start) }}"
+        timeout: "12:00:00"
+      - action: switch.turn_on
+        target: { entity_id: switch.spuelmaschine }
+```
+
+Der Tab „Woche“ nutzt die Langzeitstatistik deines PV-Leistungssensors (braucht `state_class: measurement`) und den Verlauf von *Energie heute*.
 
 Die Batterie-Kachel und *voll um* brauchen die Batterie-Optionen in Helios Oracle (Ladestandssensor + Kapazität).
 
