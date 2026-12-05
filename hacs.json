@@ -1,0 +1,6 @@
+{
+  "name": "Helios Oracle Card",
+  "filename": "helios-oracle-card.js",
+  "render_readme": true,
+  "homeassistant": "2025.6.0"
+}
