@@ -57,7 +57,7 @@ show_planes: true
 | `layout` | `full` | `full`, `compact` |
 | `default_day` | `today` | `today`, `tomorrow`, `day_after`, `week`, `sky` |
 | `language` | `auto` | `auto`, `de`, `en` |
-| `theme` | `auto` | `auto`, `dark`, `light` |
+| `theme` | `auto` | Farbschema: `auto` (HA-Theme), `light` (hell), `dark` (dunkel), `gold`, `aurora` (Nordlicht), `ember` (Glut), `inferno`, `muspel` (Muspelheim), `frost` (hell), `glacier` (Frost blau), `midnight` – gilt nur für diese Karte |
 | `chart_height` | 220 | px |
 | `auto_range` | true | nur Sonnenstunden zeigen |
 | `show_header`, `show_day_tabs`, `show_stats`, `show_tiles`, `show_accuracy`, `show_week_tab`, `show_sky_tab` | true | Bereiche |

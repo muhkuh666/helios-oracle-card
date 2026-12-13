@@ -1,16 +1,15 @@
-## Helios Oracle Card 0.2.0 🗓️🗺️
+## 🇬🇧 Helios Oracle Card v0.3.0 – colour schemes
 
-### New / Neu
-- **Week tab** – forecast vs. actual of the last 7 days plus the next 3 days, deviation per day and on average · **Tab „Woche“** – Prognose gegen Ist der letzten 7 Tage plus die nächsten 3, Abweichung je Tag und im Schnitt
-- **Sky tab** – the learned sky map of every plane · **Tab „Himmel“** – die gelernte Himmelskarte jeder Fläche
-- **Forecast range** – pessimistic / optimistic band and "Range" in the key figures (Helios Oracle ≥ 0.5.0) · **Prognose-Bandbreite** – Band und „Spanne“ in den Kennzahlen
-- **Household consumption** as a dashed line (Helios Oracle ≥ 0.5.0) · **Hausverbrauch** als gestrichelte Linie
-- **Compact layout** – one line for phones and side bars · **Kompaktmodus** – eine Zeile für Handy und Seitenleiste
-- **Tap actions** – start a script in the best time window (with confirmation), tiles open their details · **Tipp-Aktionen** – Skript im besten Zeitfenster starten (mit Rückfrage), Kacheln öffnen die Details
+- New colour schemes shared by the whole card family: **Gold, Aurora, Ember, Inferno, Muspelheim, Frost (light), Frost (blue), Midnight (minimal)** – plus, as before, **Automatic (HA theme), Light, Dark**
+- Selectable in the visual editor, applies to this card only
+- Existing configurations look exactly as before
+- Fix: “Dark” and “Light” now also set the card background (previously only the text colour)
 
-### Improved / Verbessert
-- Rounder axis steps, sharper labels at any card width · Rundere Achsenschritte, scharfe Beschriftung bei jeder Kartenbreite
+## 🇩🇪 Helios Oracle Card v0.3.0 – Farbschemata
 
-**Install:** HACS → Custom repositories → `https://github.com/muhkuh666/helios-oracle-card` (type **Dashboard**)
+- Neue Farbschemata für die ganze Kartenfamilie: **Gold, Nordlicht, Glut, Inferno, Muspelheim, Frost (hell), Frost (blau), Midnight (schlicht)** – dazu wie bisher **Automatisch (HA-Theme), Hell, Dunkel**
+- Im visuellen Editor wählbar, gilt nur für diese Karte
+- Bestehende Konfigurationen sehen unverändert aus
+- Fix: „Dunkel“ und „Hell“ setzen jetzt auch den Hintergrund der Karte (vorher nur die Schriftfarbe)
 
-☕ Like it? [Buy me a coffee](https://buymeacoffee.com/muhkuh666)
+☕ Gefällt dir die Karte? / Like the card? → [Buy Me a Coffee](https://buymeacoffee.com/muhkuh666)

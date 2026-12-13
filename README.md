@@ -60,7 +60,7 @@ show_planes: true
 | `layout` | `full` | `full`, `compact` |
 | `default_day` | `today` | `today`, `tomorrow`, `day_after`, `week`, `sky` |
 | `language` | `auto` | `auto`, `de`, `en` |
-| `theme` | `auto` | `auto`, `dark`, `light` |
+| `theme` | `auto` | Colour scheme: `auto` (HA theme), `light`, `dark`, `gold`, `aurora`, `ember`, `inferno`, `muspel`, `frost` (light), `glacier` (blue frost), `midnight` – applies to this card only |
 | `chart_height` | 220 | px |
 | `auto_range` | true | show sun hours only |
 | `show_header`, `show_day_tabs`, `show_stats`, `show_tiles`, `show_accuracy`, `show_week_tab`, `show_sky_tab` | true | sections |
