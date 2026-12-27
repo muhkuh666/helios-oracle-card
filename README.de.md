@@ -15,6 +15,7 @@
 - 🎯 **Abweichung gestern** je Fläche – grün / gelb / rot
 - 📊 **Prognose-Bandbreite** – pessimistisches / optimistisches Band um die Kurve und als „Spanne“ in den Kennzahlen
 - 🏠 **Hausverbrauch** – das gelernte Verbrauchsprofil als gestrichelte Linie, so siehst du, wo der Überschuss liegt
+- 🕐 **Energieuhr** – ein 48-h-Ring (heute rechts, morgen links): wann die Batterie mit Sonne lädt, entlädt, eingespeist oder Strom aus dem Netz bezogen wird; −15 / Jetzt / +15 oder Ring antippen, um jede Uhrzeit anzusehen – mit Ladestand, Sonne, Verbrauch und dem nächsten Wechsel
 - 🗓️ **Tab „Woche“** – Prognose gegen Ist der letzten 7 Tage plus die nächsten 3 Tage mit Bandbreite, Abweichung je Tag und im Schnitt
 - 🗺️ **Tab „Himmel“** – die gelernte Himmelskarte jeder Fläche (wo Verschattung Ertrag kostet)
 - 🧩 **Kompaktmodus** – eine Zeile mit kWh heute, Zeitfenster, Batterie und Mini-Kurve
@@ -22,12 +23,13 @@
 - 🔎 **Keine Entity-Suche** – Helios-Oracle-Gerät wählen, alle Sensoren werden automatisch gefunden
 - 🎨 Grafischer Editor mit Farben, Automatisch/Dunkel/Hell, Deutsch & Englisch
 
+<p align="center"><img src="images/preview-clock.png" width="400" alt="Energieuhr"> <img src="images/preview-clock-gold.png" width="400" alt="Energieuhr, morgen, Schema Gold"></p>
 <p align="center"><img src="images/preview-week.png" width="400" alt="Woche"> <img src="images/preview-sky.png" width="400" alt="Himmelskarte"></p>
 <p align="center"><img src="images/preview-light.png" width="400" alt="Hell mit gestapelten Flächen"> <img src="images/preview-tomorrow.png" width="400" alt="Morgen"></p>
 <p align="center"><img src="images/preview-compact.png" width="460" alt="Kompaktmodus"></p>
 
 ## Voraussetzungen
-- [Helios Oracle](https://github.com/muhkuh666/helios-oracle) **ab 0.5.0** (Bandbreite, Verbrauchslinie); mit 0.4.0 geht es ohne diese
+- [Helios Oracle](https://github.com/muhkuh666/helios-oracle) **ab 0.6.0** für die Energieuhr; mit 0.4.0 / 0.5.0 geht es ohne sie
 - Optional: ein Sensor mit der gesamten PV-Leistung (W/kW) für die Ist-Kurve und der Batterie-Ladestand (%)
 
 ## Installation
@@ -51,16 +53,17 @@ show_planes: true
 | `device` | erste Helios-Oracle-Anlage | Anlagengerät – Sensoren werden automatisch gefunden |
 | `actual_entity` | – | gesamte PV-Leistung (W/kW) |
 | `soc_entity` | – | Batterie-Ladestand (%) |
+| `price_entity` | – | aktueller Strompreis, wird in der Energieuhr angezeigt |
 | `forecast_entity` | – | Überschreibt den Sensor *Leistung jetzt* der Anlage |
 | `window_script` | – | Skript, das vom Zeitfenster aus gestartet wird (Variablen `window_start`, `window_end`, `surplus_kwh`, `pv_kwh`) |
 | `title` | PV-Prognose | |
 | `layout` | `full` | `full`, `compact` |
-| `default_day` | `today` | `today`, `tomorrow`, `day_after`, `week`, `sky` |
+| `default_day` | `today` | `today`, `tomorrow`, `day_after`, `clock`, `week`, `sky` |
 | `language` | `auto` | `auto`, `de`, `en` |
 | `theme` | `auto` | Farbschema: `auto` (HA-Theme), `light` (hell), `dark` (dunkel), `gold`, `aurora` (Nordlicht), `ember` (Glut), `inferno`, `muspel` (Muspelheim), `frost` (hell), `glacier` (Frost blau), `midnight` – gilt nur für diese Karte |
 | `chart_height` | 220 | px |
 | `auto_range` | true | nur Sonnenstunden zeigen |
-| `show_header`, `show_day_tabs`, `show_stats`, `show_tiles`, `show_accuracy`, `show_week_tab`, `show_sky_tab` | true | Bereiche |
+| `show_header`, `show_day_tabs`, `show_stats`, `show_tiles`, `show_accuracy`, `show_clock_tab`, `show_week_tab`, `show_sky_tab` | true | Bereiche |
 | `show_actual`, `show_band`, `show_load`, `show_planes` (false), `show_window`, `show_soc`, `show_now_line` | true | Diagramm-Ebenen |
 | `color_forecast`, `color_actual`, `color_window`, `color_soc`, `color_load` | | Farben |
 | `refresh_minutes` | 5 | Verlauf neu laden |

@@ -18,6 +18,7 @@
 - 🎯 **Forecast error yesterday** per plane – green / amber / red
 - 📊 **Forecast range** – pessimistic / optimistic band around the curve and as "Range" in the key figures
 - 🏠 **Household consumption** – the learned load profile as a dashed line, so you see where the surplus is
+- 🕐 **Energy clock** – a 48 h ring (today on the right, tomorrow on the left) showing when the battery charges from the sun, discharges, feeds in or the house draws from the grid; −15 / Now / +15 or tap the ring to look at any time, with state of charge, solar, load and the next change
 - 🗓️ **Week tab** – forecast vs. actual of the last 7 days plus the next 3 days with range, deviation per day and on average
 - 🗺️ **Sky tab** – the learned sky map of every plane (where shading costs yield)
 - 🧩 **Compact layout** – one line with today's kWh, time window, battery and sparkline
@@ -25,12 +26,13 @@
 - 🔎 **Zero entity hunting** – pick the Helios Oracle device, all sensors are found automatically
 - 🎨 Visual editor with colours, auto/dark/light, German & English
 
+<p align="center"><img src="images/preview-clock.png" width="400" alt="Energy clock"> <img src="images/preview-clock-gold.png" width="400" alt="Energy clock, tomorrow, Gold scheme"></p>
 <p align="center"><img src="images/preview-week.png" width="400" alt="Week"> <img src="images/preview-sky.png" width="400" alt="Sky map"></p>
 <p align="center"><img src="images/preview-light.png" width="400" alt="Light theme with stacked planes"> <img src="images/preview-tomorrow.png" width="400" alt="Tomorrow"></p>
 <p align="center"><img src="images/preview-compact.png" width="460" alt="Compact layout"></p>
 
 ## Requirements
-- [Helios Oracle](https://github.com/muhkuh666/helios-oracle) **0.5.0 or newer** (range, consumption line); 0.4.0 works without them
+- [Helios Oracle](https://github.com/muhkuh666/helios-oracle) **0.6.0 or newer** for the energy clock; 0.4.0 / 0.5.0 work without it
 - Optional: a sensor with your total PV power (W/kW) for the actual curve, and your battery state of charge (%)
 
 ## Installation
@@ -54,16 +56,17 @@ show_planes: true
 | `device` | first Helios Oracle site | the site device – sensors are found automatically |
 | `actual_entity` | – | total PV power (W/kW) |
 | `soc_entity` | – | battery state of charge (%) |
+| `price_entity` | – | current electricity price, shown in the energy clock |
 | `forecast_entity` | – | override: the site's *Power now* sensor |
 | `window_script` | – | script started from the time window (variables `window_start`, `window_end`, `surplus_kwh`, `pv_kwh`) |
 | `title` | PV forecast | |
 | `layout` | `full` | `full`, `compact` |
-| `default_day` | `today` | `today`, `tomorrow`, `day_after`, `week`, `sky` |
+| `default_day` | `today` | `today`, `tomorrow`, `day_after`, `clock`, `week`, `sky` |
 | `language` | `auto` | `auto`, `de`, `en` |
 | `theme` | `auto` | Colour scheme: `auto` (HA theme), `light`, `dark`, `gold`, `aurora`, `ember`, `inferno`, `muspel`, `frost` (light), `glacier` (blue frost), `midnight` – applies to this card only |
 | `chart_height` | 220 | px |
 | `auto_range` | true | show sun hours only |
-| `show_header`, `show_day_tabs`, `show_stats`, `show_tiles`, `show_accuracy`, `show_week_tab`, `show_sky_tab` | true | sections |
+| `show_header`, `show_day_tabs`, `show_stats`, `show_tiles`, `show_accuracy`, `show_clock_tab`, `show_week_tab`, `show_sky_tab` | true | sections |
 | `show_actual`, `show_band`, `show_load`, `show_planes` (false), `show_window`, `show_soc`, `show_now_line` | true | chart layers |
 | `color_forecast`, `color_actual`, `color_window`, `color_soc`, `color_load` | | colours |
 | `refresh_minutes` | 5 | reload history |

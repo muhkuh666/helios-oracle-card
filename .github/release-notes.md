@@ -1,15 +1,12 @@
-## 🇬🇧 Helios Oracle Card v0.3.0 – colour schemes
+## Helios Oracle Card 0.4.0 🕐
 
-- New colour schemes shared by the whole card family: **Gold, Aurora, Ember, Inferno, Muspelheim, Frost (light), Frost (blue), Midnight (minimal)** – plus, as before, **Automatic (HA theme), Light, Dark**
-- Selectable in the visual editor, applies to this card only
-- Existing configurations look exactly as before
-- Fix: “Dark” and “Light” now also set the card background (previously only the text colour)
+### New / Neu
+- **Energy clock** – new tab "Clock": a 48 h ring with today on the right and tomorrow on the left. Its colours show when the battery charges from the sun, discharges, feeds in, or the house draws from the grid; the past is grey · **Energieuhr** – neuer Tab „Uhr“: ein 48-h-Ring, heute rechts, morgen links. Die Farben zeigen, wann die Batterie mit Sonne lädt, entlädt, eingespeist oder Strom aus dem Netz bezogen wird; die Vergangenheit ist grau
+- **Look at any time** with −15 / Now / +15 or by tapping the ring: state of charge, solar, load, charging power and the next change ("Then · 16:00 · Balanced") · **Jede Uhrzeit ansehen** mit −15 / Jetzt / +15 oder durch Antippen des Rings: Ladestand, Sonne, Verbrauch, Ladeleistung und der nächste Wechsel („Danach · 16:00 · Ausgeglichen“)
+- Optional **electricity price** sensor (`price_entity`) shown for "now" · Optionaler **Strompreis**-Sensor (`price_entity`) für „jetzt“
 
-## 🇩🇪 Helios Oracle Card v0.3.0 – Farbschemata
+Requires **Helios Oracle ≥ 0.6.0** (it computes the 48 h plan) · Benötigt **Helios Oracle ≥ 0.6.0** (berechnet den 48-h-Fahrplan)
 
-- Neue Farbschemata für die ganze Kartenfamilie: **Gold, Nordlicht, Glut, Inferno, Muspelheim, Frost (hell), Frost (blau), Midnight (schlicht)** – dazu wie bisher **Automatisch (HA-Theme), Hell, Dunkel**
-- Im visuellen Editor wählbar, gilt nur für diese Karte
-- Bestehende Konfigurationen sehen unverändert aus
-- Fix: „Dunkel“ und „Hell“ setzen jetzt auch den Hintergrund der Karte (vorher nur die Schriftfarbe)
+**Install:** HACS → Custom repositories → `https://github.com/muhkuh666/helios-oracle-card` (type **Dashboard**)
 
-☕ Gefällt dir die Karte? / Like the card? → [Buy Me a Coffee](https://buymeacoffee.com/muhkuh666)
+☕ Like it? [Buy me a coffee](https://buymeacoffee.com/muhkuh666)
