@@ -1,12 +1,13 @@
-## Helios Oracle Card 0.4.0 🕐
+## Helios Oracle Card 0.5.0 🕐
 
 ### New / Neu
-- **Energy clock** – new tab "Clock": a 48 h ring with today on the right and tomorrow on the left. Its colours show when the battery charges from the sun, discharges, feeds in, or the house draws from the grid; the past is grey · **Energieuhr** – neuer Tab „Uhr“: ein 48-h-Ring, heute rechts, morgen links. Die Farben zeigen, wann die Batterie mit Sonne lädt, entlädt, eingespeist oder Strom aus dem Netz bezogen wird; die Vergangenheit ist grau
-- **Look at any time** with −15 / Now / +15 or by tapping the ring: state of charge, solar, load, charging power and the next change ("Then · 16:00 · Balanced") · **Jede Uhrzeit ansehen** mit −15 / Jetzt / +15 oder durch Antippen des Rings: Ladestand, Sonne, Verbrauch, Ladeleistung und der nächste Wechsel („Danach · 16:00 · Ausgeglichen“)
-- Optional **electricity price** sensor (`price_entity`) shown for "now" · Optionaler **Strompreis**-Sensor (`price_entity`) für „jetzt“
+- **Energy clock: 24 h or 48 h** – besides the 48 h ring (today + tomorrow) there is now a 24 h dial: 00 at the top, 12 at the bottom, always showing the next 24 hours from now – what is already over is overwritten by tomorrow · **Energieuhr: 24 h oder 48 h** – neben dem 48-h-Ring (heute + morgen) gibt es jetzt ein 24-h-Zifferblatt: 00 oben, 12 unten, immer die nächsten 24 Stunden ab jetzt – was vorbei ist, überschreibt der Morgen
+- Switch right in the clock with the **"24 h / 48 h"** button; the default is set in the editor (`clock_hours`) · Umschalten direkt in der Uhr mit dem Knopf **„24 h / 48 h“**; die Voreinstellung steht im Editor (`clock_hours`)
+- A thin line marks "now" when the hand is moved · Eine feine Linie markiert „jetzt“, wenn der Zeiger verschoben ist
 
-Requires **Helios Oracle ≥ 0.6.0** (it computes the 48 h plan) · Benötigt **Helios Oracle ≥ 0.6.0** (berechnet den 48-h-Fahrplan)
+### Improved / Verbessert
+- "Tomorrow" sits small above the time instead of next to it · „Morgen“ steht klein über der Uhrzeit statt daneben
 
-**Install:** HACS → Custom repositories → `https://github.com/muhkuh666/helios-oracle-card` (type **Dashboard**)
+Requires **Helios Oracle ≥ 0.6.0** · Benötigt **Helios Oracle ≥ 0.6.0**
 
 ☕ Like it? [Buy me a coffee](https://buymeacoffee.com/muhkuh666)

@@ -18,7 +18,7 @@
 - 🎯 **Forecast error yesterday** per plane – green / amber / red
 - 📊 **Forecast range** – pessimistic / optimistic band around the curve and as "Range" in the key figures
 - 🏠 **Household consumption** – the learned load profile as a dashed line, so you see where the surplus is
-- 🕐 **Energy clock** – a 48 h ring (today on the right, tomorrow on the left) showing when the battery charges from the sun, discharges, feeds in or the house draws from the grid; −15 / Now / +15 or tap the ring to look at any time, with state of charge, solar, load and the next change
+- 🕐 **Energy clock** – 48 h ring (today on the right, tomorrow on the left) or 24 h dial (the next 24 hours from now) – switch with the "24 h / 48 h" button or `clock_hours` showing when the battery charges from the sun, discharges, feeds in or the house draws from the grid; −15 / Now / +15 or tap the ring to look at any time, with state of charge, solar, load and the next change
 - 🗓️ **Week tab** – forecast vs. actual of the last 7 days plus the next 3 days with range, deviation per day and on average
 - 🗺️ **Sky tab** – the learned sky map of every plane (where shading costs yield)
 - 🧩 **Compact layout** – one line with today's kWh, time window, battery and sparkline
@@ -26,7 +26,7 @@
 - 🔎 **Zero entity hunting** – pick the Helios Oracle device, all sensors are found automatically
 - 🎨 Visual editor with colours, auto/dark/light, German & English
 
-<p align="center"><img src="images/preview-clock.png" width="400" alt="Energy clock"> <img src="images/preview-clock-gold.png" width="400" alt="Energy clock, tomorrow, Gold scheme"></p>
+<p align="center"><img src="images/preview-clock.png" width="400" alt="Energy clock 48 h"> <img src="images/preview-clock-24.png" width="400" alt="Energy clock 24 h"></p>
 <p align="center"><img src="images/preview-week.png" width="400" alt="Week"> <img src="images/preview-sky.png" width="400" alt="Sky map"></p>
 <p align="center"><img src="images/preview-light.png" width="400" alt="Light theme with stacked planes"> <img src="images/preview-tomorrow.png" width="400" alt="Tomorrow"></p>
 <p align="center"><img src="images/preview-compact.png" width="460" alt="Compact layout"></p>
@@ -62,6 +62,7 @@ show_planes: true
 | `title` | PV forecast | |
 | `layout` | `full` | `full`, `compact` |
 | `default_day` | `today` | `today`, `tomorrow`, `day_after`, `clock`, `week`, `sky` |
+| `clock_hours` | 48 | energy clock: `48` (today + tomorrow) or `24` (next 24 hours) |
 | `language` | `auto` | `auto`, `de`, `en` |
 | `theme` | `auto` | Colour scheme: `auto` (HA theme), `light`, `dark`, `gold`, `aurora`, `ember`, `inferno`, `muspel`, `frost` (light), `glacier` (blue frost), `midnight` – applies to this card only |
 | `chart_height` | 220 | px |

@@ -15,7 +15,7 @@
 - 🎯 **Abweichung gestern** je Fläche – grün / gelb / rot
 - 📊 **Prognose-Bandbreite** – pessimistisches / optimistisches Band um die Kurve und als „Spanne“ in den Kennzahlen
 - 🏠 **Hausverbrauch** – das gelernte Verbrauchsprofil als gestrichelte Linie, so siehst du, wo der Überschuss liegt
-- 🕐 **Energieuhr** – ein 48-h-Ring (heute rechts, morgen links): wann die Batterie mit Sonne lädt, entlädt, eingespeist oder Strom aus dem Netz bezogen wird; −15 / Jetzt / +15 oder Ring antippen, um jede Uhrzeit anzusehen – mit Ladestand, Sonne, Verbrauch und dem nächsten Wechsel
+- 🕐 **Energieuhr** – 48-h-Ring (heute rechts, morgen links) oder 24-h-Zifferblatt (die nächsten 24 Stunden ab jetzt) – umschaltbar mit dem Knopf „24 h / 48 h“ oder `clock_hours`: wann die Batterie mit Sonne lädt, entlädt, eingespeist oder Strom aus dem Netz bezogen wird; −15 / Jetzt / +15 oder Ring antippen, um jede Uhrzeit anzusehen – mit Ladestand, Sonne, Verbrauch und dem nächsten Wechsel
 - 🗓️ **Tab „Woche“** – Prognose gegen Ist der letzten 7 Tage plus die nächsten 3 Tage mit Bandbreite, Abweichung je Tag und im Schnitt
 - 🗺️ **Tab „Himmel“** – die gelernte Himmelskarte jeder Fläche (wo Verschattung Ertrag kostet)
 - 🧩 **Kompaktmodus** – eine Zeile mit kWh heute, Zeitfenster, Batterie und Mini-Kurve
@@ -23,7 +23,7 @@
 - 🔎 **Keine Entity-Suche** – Helios-Oracle-Gerät wählen, alle Sensoren werden automatisch gefunden
 - 🎨 Grafischer Editor mit Farben, Automatisch/Dunkel/Hell, Deutsch & Englisch
 
-<p align="center"><img src="images/preview-clock.png" width="400" alt="Energieuhr"> <img src="images/preview-clock-gold.png" width="400" alt="Energieuhr, morgen, Schema Gold"></p>
+<p align="center"><img src="images/preview-clock.png" width="400" alt="Energieuhr 48 h"> <img src="images/preview-clock-24.png" width="400" alt="Energieuhr 24 h"></p>
 <p align="center"><img src="images/preview-week.png" width="400" alt="Woche"> <img src="images/preview-sky.png" width="400" alt="Himmelskarte"></p>
 <p align="center"><img src="images/preview-light.png" width="400" alt="Hell mit gestapelten Flächen"> <img src="images/preview-tomorrow.png" width="400" alt="Morgen"></p>
 <p align="center"><img src="images/preview-compact.png" width="460" alt="Kompaktmodus"></p>
@@ -59,6 +59,7 @@ show_planes: true
 | `title` | PV-Prognose | |
 | `layout` | `full` | `full`, `compact` |
 | `default_day` | `today` | `today`, `tomorrow`, `day_after`, `clock`, `week`, `sky` |
+| `clock_hours` | 48 | Energieuhr: `48` (heute + morgen) oder `24` (die nächsten 24 Stunden) |
 | `language` | `auto` | `auto`, `de`, `en` |
 | `theme` | `auto` | Farbschema: `auto` (HA-Theme), `light` (hell), `dark` (dunkel), `gold`, `aurora` (Nordlicht), `ember` (Glut), `inferno`, `muspel` (Muspelheim), `frost` (hell), `glacier` (Frost blau), `midnight` – gilt nur für diese Karte |
 | `chart_height` | 220 | px |

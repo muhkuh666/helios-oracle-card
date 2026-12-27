@@ -4,7 +4,7 @@
  * mit bestem Zeitfenster, Batterie-Ladeverlauf und Prognosegüte.
  * https://github.com/muhkuh666/helios-oracle-card
  */
-const CARD_VERSION = "0.4.0";
+const CARD_VERSION = "0.5.0";
 
 /* Farbschemata der Kartenfamilie: auto = HA-Theme, sonst fest nur für diese Karte */
 const HO_FAMILY = {
@@ -70,6 +70,7 @@ const DEFAULTS = {
   show_week_tab: true,
   show_sky_tab: true,
   show_clock_tab: true,
+  clock_hours: 48, // 48 = heute + morgen, 24 = die nächsten 24 Stunden
   // Diagramm
   chart_height: 220,
   auto_range: true,
@@ -143,6 +144,8 @@ const T = {
     clock_grid_out: "Einspeisung",
     clock_price: "Strompreis",
     clock_hint: "Ring antippen, um zu einer Uhrzeit zu springen",
+    clock_next24: "Die nächsten 24 Stunden",
+    clock_span: "Zwischen 24 und 48 Stunden umschalten",
     band: "Bandbreite",
     range: "Spanne",
     load: "Verbrauch",
@@ -199,6 +202,8 @@ const T = {
     clock_grid_out: "Export",
     clock_price: "Price",
     clock_hint: "Tap the ring to jump to a time",
+    clock_next24: "The next 24 hours",
+    clock_span: "Switch between 24 and 48 hours",
     band: "Range",
     range: "Range",
     load: "Consumption",
@@ -932,8 +937,11 @@ class HeliosOracleCard extends HTMLElement {
         const dist = Math.hypot(dx, dy) / (r.width / 2);
         if (dist < 0.55 || dist > 1.05) return;
         const frac = ((Math.atan2(dx, -dy) / (2 * Math.PI)) + 1) % 1;
-        const t = startOfDay(new Date()).getTime() + frac * 2 * DAY_MS;
-        this._clockCursor = Math.round(t / (15 * 60 * 1000)) * 15 * 60 * 1000;
+        const q = 15 * 60 * 1000;
+        const { start, end } = this._clockWindow();
+        let t = startOfDay(new Date()).getTime() + frac * this._clockHours() * HOUR_MS;
+        if (this._clockHours() === 24 && t < start) t += DAY_MS;
+        this._clockCursor = Math.min(Math.max(Math.round(t / q) * q, start), end - q);
         this._render();
       };
       ring.addEventListener("click", pick);
@@ -1002,13 +1010,35 @@ class HeliosOracleCard extends HTMLElement {
     return rows.map((p) => ({ ...p, end: p.t + step }));
   }
 
+  _clockHours() {
+    const h = this._clockSpan ?? Number(this._config.clock_hours);
+    return h === 24 ? 24 : 48;
+  }
+
+  /** Time window of the clock: 48 h = today + tomorrow, 24 h = from now on. */
+  _clockWindow() {
+    const q = 15 * 60 * 1000;
+    if (this._clockHours() === 24) {
+      const start = Math.floor(Date.now() / q) * q;
+      return { start, end: start + DAY_MS };
+    }
+    const start = startOfDay(new Date()).getTime();
+    return { start, end: start + 2 * DAY_MS };
+  }
+
   _moveCursor(how) {
     const q = 15 * 60 * 1000;
+    if (how === "span") {
+      this._clockSpan = this._clockHours() === 24 ? 48 : 24;
+      this._clockCursor = null;
+      this._render();
+      return;
+    }
     const base = this._clockCursor ?? Math.floor(Date.now() / q) * q;
     if (how === "now") this._clockCursor = null;
     else this._clockCursor = base + (how === "+" ? q : -q);
-    const lo = startOfDay(new Date()).getTime();
-    if (this._clockCursor !== null) this._clockCursor = Math.min(Math.max(this._clockCursor, lo), lo + 2 * DAY_MS - q);
+    const { start, end } = this._clockWindow();
+    if (this._clockCursor !== null) this._clockCursor = Math.min(Math.max(this._clockCursor, start), end - q);
     this._render();
   }
 
@@ -1018,24 +1048,30 @@ class HeliosOracleCard extends HTMLElement {
     const plan = this._plan(d);
     if (!plan.length) return `<div class="empty">${esc(L.clock_none)}</div>`;
     const day0 = startOfDay(new Date()).getTime();
-    const span = 2 * DAY_MS;
+    const hours = this._clockHours();
+    const span = hours * HOUR_MS;
+    const win = this._clockWindow();
     const now = Date.now();
     const cursor = this._clockCursor ?? now;
     const isNow = this._clockCursor == null;
     // geometry (viewBox units)
     const S = 320, cx = 160, cy = 160, R = 134, W = 26, rIn = R - W;
-    const ang = (t) => ((t - day0) / span) * 2 * Math.PI;
+    // 48 h: angle runs over today + tomorrow; 24 h: a normal dial, the next 24 h overwrite the past
+    const ang = (t) => ((((t - day0) % span) + span) % span / span) * 2 * Math.PI;
     const pt = (a, r) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
     const arc = (t0, t1, r0, r1) => {
-      const a0 = ang(t0), a1 = ang(t1);
+      const a0 = ang(t0), a1 = a0 + Math.min((t1 - t0) / span, 0.9999) * 2 * Math.PI;
       const big = a1 - a0 > Math.PI ? 1 : 0;
       const [x0, y0] = pt(a0, r1), [x1, y1] = pt(a1, r1), [x2, y2] = pt(a1, r0), [x3, y3] = pt(a0, r0);
       return `M${x0.toFixed(2)},${y0.toFixed(2)} A${r1},${r1} 0 ${big} 1 ${x1.toFixed(2)},${y1.toFixed(2)} L${x2.toFixed(2)},${y2.toFixed(2)} A${r0},${r0} 0 ${big} 0 ${x3.toFixed(2)},${y3.toFixed(2)} Z`;
     };
     // merge slots into segments (past = grey)
     const segs = [];
+    // 24 h: the dial starts exactly at "now" (no past part); 48 h: today + tomorrow, past in grey
+    const segStart = hours === 24 ? now : win.start;
+    const segEnd = hours === 24 ? now + DAY_MS : win.end;
     for (const p of plan) {
-      const from = Math.max(p.t, day0), to = Math.min(p.end, day0 + span);
+      const from = Math.max(p.t, segStart), to = Math.min(p.end, segEnd);
       if (to <= from) continue;
       const parts = from < now && to > now ? [[from, now, "past"], [now, to, p.m]] : [[from, to, to <= now ? "past" : p.m]];
       for (const [a, b, m] of parts) {
@@ -1048,6 +1084,7 @@ class HeliosOracleCard extends HTMLElement {
     const curDate = new Date(cursor);
     const tomorrow = cursor >= day0 + DAY_MS;
     out.push(`<div class="chead"><span class="ctitle">${esc(L.clock_title)}</span><div class="cbtns">
+      <button class="cbtn span" data-cursor="span" aria-label="${esc(L.clock_span)}" title="${esc(L.clock_span)}">${hours} h</button>
       <button class="cbtn" data-cursor="-" aria-label="−15 min">−15</button>
       <button class="cbtn${isNow ? " on" : ""}" data-cursor="now">${esc(L.clock_now)}</button>
       <button class="cbtn" data-cursor="+" aria-label="+15 min">+15</button></div></div>`);
@@ -1066,15 +1103,23 @@ class HeliosOracleCard extends HTMLElement {
       svg.push(`<path d="${arc(g.from, g.to, rIn, R)}" fill="${color}" stroke="var(--ho-bg)" stroke-width="1"><title>${this._time(new Date(g.from))}–${this._time(new Date(g.to))} · ${esc(g.m === "past" ? L.clock_past : L.modes[g.m])}</title></path>`);
     }
     // hour ticks + labels
-    for (let h = 0; h < 48; h++) {
+    const every = hours === 24 ? 3 : 6;
+    for (let h = 0; h < hours; h++) {
       const a = ((h * HOUR_MS) / span) * 2 * Math.PI;
-      const long = h % 6 === 0;
+      const long = h % every === 0;
       const [x0, y0] = pt(a, rIn - 5), [x1, y1] = pt(a, rIn - (long ? 14 : 9));
       svg.push(`<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="var(--ho-muted)" stroke-width="${long ? 1.6 : 0.8}" opacity="${long ? 0.9 : 0.5}"/>`);
       if (long) {
         const [lx, ly] = pt(a, R + 13);
         svg.push(`<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" class="clbl" text-anchor="middle">${String(h % 24).padStart(2, "0")}</text>`);
       }
+    }
+    // "now": start (and in 24 h mode also end) of the window
+    if (hours === 24 || !isNow) {
+      const na = ang(now);
+      const [nx0, ny0] = pt(na, rIn - 2), [nx1, ny1] = pt(na, R + 2);
+      svg.push(`<line x1="${nx0.toFixed(1)}" y1="${ny0.toFixed(1)}" x2="${nx1.toFixed(1)}" y2="${ny1.toFixed(1)}" stroke="var(--ho-bg)" stroke-width="4"/>`);
+      svg.push(`<line x1="${nx0.toFixed(1)}" y1="${ny0.toFixed(1)}" x2="${nx1.toFixed(1)}" y2="${ny1.toFixed(1)}" stroke="var(--ho-fg)" stroke-width="1.4" opacity=".75"/>`);
     }
     // cursor hand
     const ca = ang(cursor);
@@ -1125,9 +1170,12 @@ class HeliosOracleCard extends HTMLElement {
     if (mode) svg.push(`<text x="${cx}" y="${cy + 12 + 17 * lines.length + 6}" class="cmode" text-anchor="middle" fill="${mode === "past" ? "var(--ho-muted)" : MODE_COLORS[mode]}">${esc(mode === "past" ? L.clock_past : L.modes[mode])}</text>`);
     svg.push(`</svg>`);
     out.push(svg.join(""));
-    out.push(`<div class="cfoot"><span>← ${esc(L.clock_tomorrow)}</span><span class="cmuted">${esc(L.clock_hint)}</span><span>${esc(L.clock_today)} →</span></div>`);
+    out.push(hours === 24
+      ? `<div class="cfoot one"><span class="cmuted">${esc(L.clock_next24)} · ${esc(L.clock_hint)}</span></div>`
+      : `<div class="cfoot"><span>← ${esc(L.clock_tomorrow)}</span><span class="cmuted">${esc(L.clock_hint)}</span><span>${esc(L.clock_today)} →</span></div>`);
     const present = MODE_ORDER.filter((m) => segs.some((g) => g.m === m));
-    out.push(`<div class="legend cleg">${present.map((m) => `<span><i style="background:${MODE_COLORS[m]}"></i>${esc(L.modes[m])}</span>`).join("")}<span><i style="background:var(--ho-past)"></i>${esc(L.clock_past)}</span></div>`);
+    const pastChip = segs.some((g) => g.m === "past") ? `<span><i style="background:var(--ho-past)"></i>${esc(L.clock_past)}</span>` : "";
+    out.push(`<div class="legend cleg">${present.map((m) => `<span><i style="background:${MODE_COLORS[m]}"></i>${esc(L.modes[m])}</span>`).join("")}${pastChip}</div>`);
     out.push(`</div>`);
     return out.join("");
   }
@@ -1398,6 +1446,8 @@ svg.ring{width:100%;max-width:380px;align-self:center;display:block;cursor:point
 .cmuted{fill:var(--ho-muted);color:var(--ho-muted)}
 .cfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--ho-fg);margin-top:2px}
 .cfoot .cmuted{font-size:11px;text-align:center}
+.cfoot.one{justify-content:center}
+.cbtn.span{min-width:58px;font-size:13px;color:var(--ho-muted)}
 .cleg{justify-content:center;margin-top:6px}
 .ax.strong{fill:var(--ho-fg);font-weight:700}
 .legend i.whisker{width:2px;height:12px;background:var(--ho-fg);opacity:.7;border-radius:1px;margin:0 9px 0 4px}
@@ -1437,6 +1487,7 @@ const ED = {
       soc_entity: "Batterie-Ladestand",
       price_entity: "Strompreis (optional)",
       show_clock_tab: "Tab „Uhr“ (Energieuhr)",
+      clock_hours: "Energieuhr: Zeitraum",
       window_script: "Skript für das beste Zeitfenster",
       title: "Titel",
       layout: "Layout",
@@ -1472,7 +1523,7 @@ const ED = {
       soc_entity: "Für den Ladestand-Verlauf des Tages (die Prognose kommt von Helios Oracle)",
       window_script: "Wird beim Tippen auf das Zeitfenster nach Rückfrage gestartet – mit den Variablen window_start, window_end, surplus_kwh, pv_kwh",
     },
-    opts: { today: "Heute", tomorrow: "Morgen", day_after: "Übermorgen", clock: "Uhr", week: "Woche", sky: "Himmel", auto: "Automatisch", de: "Deutsch", en: "English", dark: "Dunkel", light: "Hell", full: "Voll", compact: "Kompakt" },
+    opts: { today: "Heute", tomorrow: "Morgen", day_after: "Übermorgen", clock: "Uhr", week: "Woche", sky: "Himmel", h48: "48 h – heute + morgen", h24: "24 h – ab jetzt", auto: "Automatisch", de: "Deutsch", en: "English", dark: "Dunkel", light: "Hell", full: "Voll", compact: "Kompakt" },
   },
   en: {
     sections: { source: "Source", display: "Display", chart: "Chart", colors: "Colours", advanced: "Advanced" },
@@ -1483,6 +1534,7 @@ const ED = {
       soc_entity: "Battery state of charge",
       price_entity: "Electricity price (optional)",
       show_clock_tab: "\"Clock\" tab (energy clock)",
+      clock_hours: "Energy clock: period",
       window_script: "Script for the best time window",
       title: "Title",
       layout: "Layout",
@@ -1518,7 +1570,7 @@ const ED = {
       soc_entity: "For today's charge history (the forecast comes from Helios Oracle)",
       window_script: "Started after a confirmation when you tap the time window – with the variables window_start, window_end, surplus_kwh, pv_kwh",
     },
-    opts: { today: "Today", tomorrow: "Tomorrow", day_after: "Day after tomorrow", clock: "Clock", week: "Week", sky: "Sky", auto: "Automatic", de: "Deutsch", en: "English", dark: "Dark", light: "Light", full: "Full", compact: "Compact" },
+    opts: { today: "Today", tomorrow: "Tomorrow", day_after: "Day after tomorrow", clock: "Clock", week: "Week", sky: "Sky", h48: "48 h – today + tomorrow", h24: "24 h – from now", auto: "Automatic", de: "Deutsch", en: "English", dark: "Dark", light: "Light", full: "Full", compact: "Compact" },
   },
 };
 
@@ -1561,6 +1613,7 @@ class HeliosOracleCardEditor extends HTMLElement {
         grid([
           { name: "layout", selector: sel([["full", o.full], ["compact", o.compact]]) },
           { name: "default_day", selector: sel([["today", o.today], ["tomorrow", o.tomorrow], ["day_after", o.day_after], ["clock", o.clock], ["week", o.week], ["sky", o.sky]]) },
+          { name: "clock_hours", selector: sel([["48", o.h48], ["24", o.h24]]) },
           { name: "language", selector: sel([["auto", o.auto], ["de", o.de], ["en", o.en]]) },
         ]),
         grid([
@@ -1598,6 +1651,7 @@ class HeliosOracleCardEditor extends HTMLElement {
   _formData() {
     const data = { ...DEFAULTS, ...this._config };
     for (const k of COLOR_KEYS) data[k] = hexToRgb(data[k]) ?? hexToRgb(DEFAULTS[k]);
+    data.clock_hours = String(data.clock_hours ?? 48);
     return data;
   }
 
